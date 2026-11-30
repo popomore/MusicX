@@ -130,7 +130,7 @@ impl Server {
             .unwrap()
             .strip_suffix(".view")
             .unwrap();
-        assert_eq!(query.get("v").map(String::as_str), Some("1.16.1"));
+        assert_eq!(query.get("v").map(String::as_str), Some("1.14.0"));
         assert_eq!(query.get("c").map(String::as_str), Some("MusicX"));
         let success = |body: Value| {
             let mut envelope = json!({"status":"ok","version":"1.16.1","openSubsonic":true});

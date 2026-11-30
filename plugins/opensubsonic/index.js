@@ -37,7 +37,9 @@ function configuration() {
 function endpoint(config, method, params = {}, authenticated = true) {
   const url = new URL(`${config.server}/rest/${method}.view`);
   const query = url.searchParams;
-  query.set('v', '1.16.1');
+  // OpenSubsonic servers are only required to implement the 1.14.0 baseline.
+  // All base endpoints used here predate it; newer features are negotiated.
+  query.set('v', '1.14.0');
   query.set('c', 'MusicX');
   query.set('f', 'json');
   for (const [key, value] of Object.entries(params)) {

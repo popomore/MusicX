@@ -51,6 +51,8 @@ published in the remote plugin catalog.
   and actual transcoding. Requesting original audio does not upgrade its quality.
 - OpenSubsonic `songLyrics` version 1 synchronized/unsynchronized lyrics, with
   offsets; fallback to the legacy artist/title lyric endpoint.
+- Requests use OpenSubsonic's minimum Subsonic API baseline, `1.14.0`; optional
+  extensions are negotiated separately rather than requiring a newer base API.
 - Authenticated cover art resolved at fetch time. Stored track/album/playlist
   URLs contain only cover IDs. Authenticated audio URLs stay in MusicX's stream
   proxy, including HTTPS audio, so they do not enter persisted track metadata.
