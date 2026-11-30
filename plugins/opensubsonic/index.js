@@ -125,6 +125,20 @@ function identity(value) {
   }
   return String(value);
 }
+function scopedId(value) {
+  // Server-local IDs are opaque. Include the full base path, since two servers
+  // can share an origin, and keep credentials out of the persisted identity.
+  return identity('os:' + JSON.stringify([configuration().server, identity(value)]));
+}
+function serverId(value) {
+  let parts;
+  try { parts = JSON.parse(String(value).slice(3)); } catch { /* invalid identity */ }
+  if (!String(value).startsWith('os:') || !Array.isArray(parts) || parts.length !== 2 ||
+      parts[0] !== configuration().server || typeof parts[1] !== 'string') {
+    throw failure('This item belongs to a different server. Add it again from the current library.');
+  }
+  return identity(parts[1]);
+}
 function offsetValue(offset = 0) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 1000000) {
     throw failure('Invalid page offset.');
@@ -135,28 +149,28 @@ function cover(id) {
   return id == null ? undefined : endpoint(configuration(), 'getCoverArt', { id, size: 600 }, false);
 }
 function artists(item) {
-  return rows(item.artists).length ? item.artists.map(a => ({ id: String(a.id ?? ''), name: a.name || '' }))
-    : item.artist ? [{ id: String(item.artistId ?? ''), name: item.artist }] : [];
+  return rows(item.artists).length ? item.artists.map(a => ({ id: a.id == null ? '' : scopedId(a.id), name: a.name || '' }))
+    : item.artist ? [{ id: item.artistId == null ? '' : scopedId(item.artistId), name: item.artist }] : [];
 }
 function track(item) {
   return {
-    id: identity(item.id), name: item.title || item.name || identity(item.id),
+    id: scopedId(item.id), name: item.title || item.name || identity(item.id),
     artists: artists(item), duration: Math.max(0, Number(item.duration) || 0) * 1000,
-    album: item.albumId == null ? undefined : { id: String(item.albumId), name: item.album || '' },
+    album: item.albumId == null ? undefined : { id: scopedId(item.albumId), name: item.album || '' },
     imageUrl: cover(item.coverArt),
   };
 }
 function albumItem(item) {
-  return { id: identity(item.id), name: item.name || item.title || identity(item.id),
+  return { id: scopedId(item.id), name: item.name || item.title || identity(item.id),
     artists: artists(item), imageUrl: cover(item.coverArt), trackCount: item.songCount,
     releaseDate: item.originalReleaseDate?.year ? String(item.originalReleaseDate.year)
       : item.year ? String(item.year) : undefined };
 }
 function artistItem(item) {
-  return { id: identity(item.id), name: item.name || identity(item.id), imageUrl: cover(item.coverArt) };
+  return { id: scopedId(item.id), name: item.name || identity(item.id), imageUrl: cover(item.coverArt) };
 }
 function playlistItem(item) {
-  return { id: identity(item.id), name: item.name || identity(item.id),
+  return { id: scopedId(item.id), name: item.name || identity(item.id),
     trackCount: item.songCount, imageUrl: cover(item.coverArt), description: item.comment };
 }
 
@@ -192,13 +206,13 @@ export async function search({ query, kind = 'tracks', offset = 0 }) {
 }
 
 export async function album({ id }) {
-  const result = (await api('getAlbum', { id: identity(id) })).album;
+  const result = (await api('getAlbum', { id: serverId(id) })).album;
   if (!result) throw failure('The server returned an invalid Subsonic response.');
   return { album: albumItem(result), tracks: rows(result.song).map(track) };
 }
 
 export async function artist({ id }) {
-  const result = (await api('getArtist', { id: identity(id) })).artist;
+  const result = (await api('getArtist', { id: serverId(id) })).artist;
   if (!result) throw failure('The server returned an invalid Subsonic response.');
   return { ...artistItem(result), albums: rows(result.album).map(albumItem), tracks: [] };
 }
@@ -208,11 +222,12 @@ export async function playlists() {
 }
 
 export async function playlist({ id }) {
-  const result = (await api('getPlaylist', { id: identity(id) })).playlist;
+  const result = (await api('getPlaylist', { id: serverId(id) })).playlist;
   if (!result) throw failure('The server returned an invalid Subsonic response.');
   const entries = rows(result.entry);
   // Never present an incomplete snapshot as an importable full playlist.
-  if (entries.length > MAX_ITEMS || (result.songCount != null && Number(result.songCount) !== entries.length)) {
+  if (!Number.isSafeInteger(result.songCount) || result.songCount < 0 ||
+      result.songCount > MAX_ITEMS || result.songCount !== entries.length) {
     throw failure('The playlist is incomplete or exceeds 10,000 tracks.');
   }
   return { ...playlistItem(result), tracks: entries.map(track) };
@@ -252,6 +267,7 @@ export async function browse({ page = 'library' }) {
 }
 
 export async function stream({ id, quality = 'lossless' }) {
+  id = serverId(id); // Reject stale server IDs before any discovery or media I/O.
   const config = await authenticatedConfig();
   const song = (await request(config, 'getSong', { id: identity(id) })).song;
   if (!song) throw failure('The server returned an invalid Subsonic response.');
@@ -283,6 +299,7 @@ export async function artwork({ url }) {
 }
 
 export async function lyrics({ id }) {
+  id = serverId(id);
   const config = await authenticatedConfig();
   const capabilities = await extensions(config);
   const supported = capabilities.some(e => e.name === 'songLyrics' && e.versions?.includes(1));

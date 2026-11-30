@@ -35,14 +35,17 @@ struct Server {
 fn song(index: usize) -> Value {
     json!({"id":format!("song:{index}/曲"),"title":format!("Song {index}"),
         "artist":"Fixture artist","artistId":"artist:one","album":"Fixture album",
-        "albumId":"album:one","duration":42.25,"coverArt":"cover:one/图",
+        "albumId":"album:one","duration":42.25,"coverArt":"cover:one/{size}/图",
         "suffix":"wav","bitRate":1411,"samplingRate":44100,"bitDepth":16,
         "replayGain":{"trackGain":-4.5,"trackPeak":0.9}})
 }
 fn album(index: usize) -> Value {
     json!({"id":format!("album:{index}"),"name":format!("Album {index}"),
         "artist":"Fixture artist","artistId":"artist:one","songCount":2,
-        "coverArt":"cover:one/图"})
+        "coverArt":"cover:one/{size}/图"})
+}
+fn scoped(server: &str, id: &str) -> String {
+    format!("os:{}", json!([server, id]))
 }
 fn wav() -> Vec<u8> {
     let mut bytes = b"RIFF".to_vec();
@@ -232,12 +235,28 @@ impl Server {
                         json!({"artist":{"id":query["id"],"name":"Fixture artist","album":[album(0)]}}),
                     ),
                     "getPlaylists" => success(
-                        json!({"playlists":{"playlist":[{"id":"list:one","name":"My list","songCount":2,"coverArt":"cover:one/图"}]}}),
+                        json!({"playlists":{"playlist":[{"id":"list:one","name":"My list","songCount":2,"coverArt":"cover:one/{size}/图"}]}}),
                     ),
                     "getPlaylist" if query["id"] == "denied" => error(50),
-                    "getPlaylist" => success(
-                        json!({"playlist":{"id":query["id"],"name":"My list","songCount":if query["id"]=="incomplete" {3} else {2},"entry":[song(0),song(1)]}}),
-                    ),
+                    "getPlaylist" => {
+                        let mut playlist = json!({"id":query["id"],"name":"My list","songCount":2,"entry":[song(0),song(1)]});
+                        match query["id"].as_str() {
+                            "incomplete" => playlist["songCount"] = json!(3),
+                            "missing-count" => {
+                                playlist.as_object_mut().unwrap().remove("songCount");
+                            }
+                            "invalid-count" => playlist["songCount"] = json!("invalid"),
+                            "null-count" => playlist["songCount"] = Value::Null,
+                            "negative-count" => playlist["songCount"] = json!(-1),
+                            "fractional-count" => playlist["songCount"] = json!(2.5),
+                            "empty" => {
+                                playlist["songCount"] = json!(0);
+                                playlist.as_object_mut().unwrap().remove("entry");
+                            }
+                            _ => {}
+                        }
+                        success(json!({"playlist":playlist}))
+                    }
                     "getStarred2" => {
                         success(json!({"starred2":{"song":(0..51).map(song).collect::<Vec<_>>()}}))
                     }
@@ -247,7 +266,7 @@ impl Server {
                     ),
                     "getLyrics" => success(json!({"lyrics":{"value":"[00:01.00]Legacy lyrics"}})),
                     "getCoverArt" => {
-                        assert_eq!(query["id"], "cover:one/图");
+                        assert_eq!(query["id"], "cover:one/{size}/图");
                         extra = "Content-Type: image/png\r\n".into();
                         b"fixture-image".to_vec()
                     }
@@ -367,7 +386,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
     assert_eq!(first.tracks[0].track.duration, 42.25);
     assert_eq!(
         first.tracks[0].track.source.as_ref().unwrap().id,
-        "song:0/曲"
+        scoped(&server.base, "song:0/曲")
     );
     assert_eq!(search(SourceSearchKind::Tracks, 50).tracks.len(), 1);
     assert!(!search(SourceSearchKind::Tracks, 50).more);
@@ -400,7 +419,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         .page(
             "mygo:opensubsonic",
             SourcePageRequest::Album {
-                id: "album:one".into(),
+                id: first.tracks[0].track.album.as_ref().unwrap().id.clone(),
             },
         )
         .unwrap();
@@ -410,7 +429,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         .page(
             "mygo:opensubsonic",
             SourcePageRequest::Artist {
-                id: "artist:one".into(),
+                id: first.tracks[0].track.artists[0].id.clone(),
             },
         )
         .unwrap();
@@ -418,14 +437,35 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
     assert_eq!(source.playlists("mygo:opensubsonic").unwrap().len(), 1);
     assert_eq!(
         source
-            .playlist("mygo:opensubsonic", "list:one")
+            .playlist("mygo:opensubsonic", &scoped(&server.base, "list:one"))
             .unwrap()
             .tracks
             .len(),
         2
     );
-    assert!(source.playlist("mygo:opensubsonic", "incomplete").is_err());
-    assert!(source.playlist("mygo:opensubsonic", "denied").is_err());
+    for id in [
+        "incomplete",
+        "denied",
+        "missing-count",
+        "invalid-count",
+        "null-count",
+        "negative-count",
+        "fractional-count",
+    ] {
+        assert!(
+            source
+                .playlist("mygo:opensubsonic", &scoped(&server.base, id))
+                .is_err(),
+            "playlist {id}"
+        );
+    }
+    assert!(
+        source
+            .playlist("mygo:opensubsonic", &scoped(&server.base, "empty"))
+            .unwrap()
+            .tracks
+            .is_empty()
+    );
     let liked = source
         .personal_collection("mygo:opensubsonic", SourcePersonalCollection::LikedTracks)
         .unwrap();
@@ -570,6 +610,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
 
     // A second granted origin must not become a cover resolver's destination.
     let root = PathBuf::from(std::env::var_os("MUSICX_OPENSUBSONIC_ROOT").unwrap());
+    let other = Server::start();
     let rogue = root.join("rogue");
     fs::create_dir_all(&rogue).unwrap();
     fs::write(rogue.join("plugin.json"),json!({"id":"resolver.fixture","musicxArtworkResolver":true,
@@ -584,11 +625,57 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         "mygo:resolver.fixture",
         BTreeMap::from([
             ("server".into(), server.base.clone()),
-            ("other".into(), "http://127.0.0.1:9".into()),
+            ("other".into(), other.base.clone()),
         ]),
     )
     .unwrap();
-    assert!(assets::image("resolver.fixture", cover).is_err());
+    let error = assets::image("resolver.fixture", cover).err().unwrap();
+    assert_eq!(error.to_string(), "Invalid artwork URL");
+    assert!(other.requests.lock().unwrap().is_empty());
+
+    // Both fixtures issue the same raw song IDs. Persist and restore the old
+    // Track, switch the server, and exercise the actual host resolution path.
+    let restored: Track = serde_json::from_str(&serde_json::to_string(&track).unwrap()).unwrap();
+    music_sources::configure(
+        "mygo:opensubsonic",
+        BTreeMap::from([("server".into(), other.base.clone())]),
+    )
+    .unwrap();
+    assert!(MYGO.resolve(restored.clone(), Quality::Lossless).is_err());
+    assert!(
+        mygo::invoke(
+            "opensubsonic",
+            "stream",
+            json!({"id":restored.source.as_ref().unwrap().id})
+        )
+        .is_err()
+    );
+    assert!(mygo::lyrics(&restored).is_err());
+    assert!(
+        source
+            .page(
+                "mygo:opensubsonic",
+                SourcePageRequest::Album {
+                    id: restored.album.as_ref().unwrap().id.clone()
+                }
+            )
+            .is_err()
+    );
+    assert!(
+        source
+            .playlist("mygo:opensubsonic", &scoped(&server.base, "list:one"))
+            .is_err()
+    );
+    assert!(other.requests.lock().unwrap().is_empty());
+    // Different servers may also live below different paths on the same origin.
+    music_sources::configure(
+        "mygo:opensubsonic",
+        BTreeMap::from([("server".into(), format!("{}/other", server.base))]),
+    )
+    .unwrap();
+    let before = server.requests.lock().unwrap().len();
+    assert!(MYGO.resolve(restored, Quality::Lossless).is_err());
+    assert_eq!(server.requests.lock().unwrap().len(), before);
     music_sources::configure(
         "mygo:opensubsonic",
         BTreeMap::from([("server".into(), String::new())]),
