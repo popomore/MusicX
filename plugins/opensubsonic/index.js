@@ -96,7 +96,9 @@ async function extensions(config) {
     const result = await request(config, 'getOpenSubsonicExtensions', {}, false);
     list = Array.isArray(result.openSubsonicExtensions) ? result.openSubsonicExtensions : [];
   } catch (error) {
-    if (![0, 70, 401, 404, 405].includes(error.subsonicCode)) throw error;
+    const missing = [0, 70, 404, 405].includes(error.subsonicCode);
+    const legacyAuth = !config.apiKey && [10, 40, 401, 403].includes(error.subsonicCode);
+    if (!missing && !legacyAuth) throw error;
     list = []; // Legacy Subsonic servers need not implement capability discovery.
   }
   host.storage.set('capabilities', { signature: config.signature, checkedAt: Date.now(), extensions: list });

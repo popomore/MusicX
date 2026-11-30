@@ -13,7 +13,7 @@ use std::{
     process::Command,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -26,6 +26,7 @@ const API_KEY: &str = "fixture-key&with=reserved+characters";
 struct Server {
     base: String,
     legacy: Arc<AtomicBool>,
+    discovery_error: Arc<AtomicUsize>,
     requests: Arc<Mutex<Vec<Url>>>,
     stop: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
@@ -66,14 +67,21 @@ impl Server {
         listener.set_nonblocking(true).unwrap();
         let base = format!("http://{}/music", listener.local_addr().unwrap());
         let legacy = Arc::new(AtomicBool::new(false));
+        let discovery_error = Arc::new(AtomicUsize::new(0));
         let requests = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let (legacy_worker, requests_worker, stop_worker) =
             (legacy.clone(), requests.clone(), stop.clone());
+        let discovery_error_worker = discovery_error.clone();
         let worker = std::thread::spawn(move || {
             while !stop_worker.load(Ordering::Acquire) {
                 match listener.accept() {
-                    Ok((socket, _)) => Self::serve(socket, &legacy_worker, &requests_worker),
+                    Ok((socket, _)) => Self::serve(
+                        socket,
+                        &legacy_worker,
+                        &discovery_error_worker,
+                        &requests_worker,
+                    ),
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(Duration::from_millis(2))
                     }
@@ -84,13 +92,19 @@ impl Server {
         Self {
             base,
             legacy,
+            discovery_error,
             requests,
             stop,
             worker: Some(worker),
         }
     }
 
-    fn serve(mut socket: TcpStream, legacy: &AtomicBool, requests: &Mutex<Vec<Url>>) {
+    fn serve(
+        mut socket: TcpStream,
+        legacy: &AtomicBool,
+        discovery_error: &AtomicUsize,
+        requests: &Mutex<Vec<Url>>,
+    ) {
         socket.set_nonblocking(false).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(3)))
@@ -139,7 +153,17 @@ impl Server {
                     && !query.contains_key("apiKey")
                     && !query.contains_key("p")
             );
-            if legacy.load(Ordering::Acquire) {
+            let code = discovery_error.load(Ordering::Acquire);
+            if matches!(code, 401 | 403) {
+                status = if code == 401 {
+                    "401 Unauthorized"
+                } else {
+                    "403 Forbidden"
+                };
+                Vec::new()
+            } else if code > 0 {
+                error(code)
+            } else if legacy.load(Ordering::Acquire) {
                 status = "404 Not Found";
                 b"legacy server".to_vec()
             } else {
@@ -458,6 +482,30 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         .unwrap();
     let serialized = serde_json::to_string(&search(SourceSearchKind::Tracks, 0)).unwrap();
     assert!(!serialized.contains(API_KEY) && !serialized.contains(PASSWORD));
+
+    // Legacy servers can reject the public discovery probe before dispatching.
+    for code in [10, 40, 401, 403] {
+        server.discovery_error.store(code, Ordering::Release);
+        music_sources::configure(
+            "mygo:opensubsonic",
+            BTreeMap::from([("apiKey".into(), String::new())]),
+        )
+        .unwrap();
+        assert!(source.account("mygo:opensubsonic").unwrap().connected);
+        assert!(mygo::lyrics(&track).unwrap().text.contains("Legacy lyrics"));
+        music_sources::configure(
+            "mygo:opensubsonic",
+            BTreeMap::from([("apiKey".into(), API_KEY.into())]),
+        )
+        .unwrap();
+        let before = server.requests.lock().unwrap().len();
+        assert!(source.account("mygo:opensubsonic").is_err());
+        assert!(server.requests.lock().unwrap()[before..].iter().all(|url| {
+            url.path().ends_with("getOpenSubsonicExtensions.view")
+                && !url.query_pairs().any(|(k, _)| k == "apiKey")
+        }));
+    }
+    server.discovery_error.store(0, Ordering::Release);
 
     // Old servers without discovery retain token auth and legacy lyric fallback.
     server.legacy.store(true, Ordering::Release);
