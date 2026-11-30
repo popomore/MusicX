@@ -434,7 +434,14 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         )
         .unwrap();
     assert_eq!(artist.collections.len(), 1);
-    assert_eq!(source.playlists("mygo:opensubsonic").unwrap().len(), 1);
+    let lists = source.playlists("mygo:opensubsonic").unwrap();
+    assert_eq!(lists.len(), 1);
+    let list_cover = lists[0].cover_url.as_ref().expect("private playlist cover");
+    assert!(list_cover.contains("musicx-plugin=opensubsonic"));
+    assert_eq!(
+        assets::image("opensubsonic", list_cover).unwrap(),
+        b"fixture-image"
+    );
     assert_eq!(
         source
             .playlist("mygo:opensubsonic", &scoped(&server.base, "list:one"))
@@ -745,6 +752,11 @@ fn navidrome_fixture_serves_actual_audio_and_artwork() {
         3
     );
     let playlist = &MYGO.playlists("mygo:opensubsonic").unwrap()[0];
+    // coverArt is optional: Navidrome's generated fixture playlist omits it.
+    // The HTTP fixture above requires a private cover and exercises its fetch.
+    if let Some(cover) = &playlist.cover_url {
+        assert!(assets::image("opensubsonic", cover).unwrap().len() > 16);
+    }
     assert_eq!(
         MYGO.playlist("mygo:opensubsonic", &playlist.id)
             .unwrap()

@@ -95,5 +95,7 @@ base path. Original FLAC, transcoded MP3, authenticated artwork, lyrics, playlis
 starred songs and an audio range request succeeded; both retrieved audio files
 also decoded with FFmpeg. This does not establish native UI or audible playback
 acceptance, or compatibility with other server implementations.
+The generated Navidrome playlist omits optional `coverArt`; authenticated
+playlist-list covers are verified by the HTTP fixture rather than that instance.
 
 Reference: [OpenSubsonic API](https://opensubsonic.github.io/docs/).
