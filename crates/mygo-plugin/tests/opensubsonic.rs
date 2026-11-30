@@ -4,6 +4,7 @@ use musicx_core::protocol::*;
 use musicx_mygo_plugin::{MYGO, assets, music_sources, mygo};
 use musicx_plugin::{DataSource, PluginSource};
 use serde_json::{Value, json};
+use sha2::Sha256;
 use std::{
     collections::BTreeMap,
     fs,
@@ -22,6 +23,35 @@ use url::Url;
 const USER: &str = "fixture user";
 const PASSWORD: &str = "páss +word";
 const API_KEY: &str = "fixture-key&with=reserved+characters";
+
+fn source_package() -> PathBuf {
+    let package = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/opensubsonic");
+    let upstream: Value =
+        serde_json::from_slice(&fs::read(package.join("UPSTREAM.json")).unwrap()).unwrap();
+    assert_eq!(
+        upstream["repository"],
+        "https://github.com/popomore/mygo-music-opensubsonic"
+    );
+    let commit = upstream["commit"].as_str().unwrap();
+    assert!(commit.len() == 40 && commit.bytes().all(|c| c.is_ascii_hexdigit()));
+    for name in [
+        "plugin.json",
+        "index.js",
+        "locales/en.json",
+        "locales/zh-CN.json",
+        "LICENSE",
+    ] {
+        let hash = format!(
+            "{:x}",
+            Sha256::digest(fs::read(package.join(name)).unwrap())
+        );
+        assert_eq!(
+            upstream["files"][name], hash,
+            "changed upstream file: {name}"
+        );
+    }
+    package
+}
 
 struct Server {
     base: String,
@@ -338,8 +368,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         );
         return;
     }
-    let package = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/opensubsonic");
-    mygo::install(&package).unwrap();
+    mygo::install(&source_package()).unwrap();
     let source: &dyn PluginSource = &MYGO;
     assert!(!source.account("mygo:opensubsonic").unwrap().connected);
     let server = Server::start();
@@ -699,8 +728,7 @@ fn navidrome_fixture_serves_actual_audio_and_artwork() {
     let user = std::env::var("MUSICX_NAVIDROME_USERNAME").unwrap();
     let password = std::env::var("MUSICX_NAVIDROME_PASSWORD").unwrap();
     let output = PathBuf::from(std::env::var_os("MUSICX_NAVIDROME_OUTPUT").unwrap());
-    mygo::install(&PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../plugins/opensubsonic"))
-        .unwrap();
+    mygo::install(&source_package()).unwrap();
     music_sources::configure(
         "mygo:opensubsonic",
         BTreeMap::from([

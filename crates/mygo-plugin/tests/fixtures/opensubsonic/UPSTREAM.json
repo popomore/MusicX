@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/popomore/mygo-music-opensubsonic",
+  "commit": "953a764a5c16898906e43eb29ad0e6a461d4f324",
+  "files": {
+    "plugin.json": "68124ef2f4cb9ecf07d2d242b120de80e207c24df0a2adf86f8b364e20d54f17",
+    "index.js": "938122ec6464d84933a631105b109ba3284e48fdfb3172be4ec8f1c6a5f8b24b",
+    "locales/en.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "locales/zh-CN.json": "dd44866cb7cf8ecb00e8ec73c8cf11cc824309c3d439868586e249f8ce5c93ff",
+    "LICENSE": "596e89888873fa117bd81131f2f2baaaf304088e1319426c998e296465a437db"
+  }
+}

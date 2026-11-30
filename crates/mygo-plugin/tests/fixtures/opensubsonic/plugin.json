@@ -1,0 +1,70 @@
+{
+  "id": "opensubsonic",
+  "name": "OpenSubsonic",
+  "version": "1.0.0",
+  "main": "index.js",
+  "playback": "stream",
+  "description": "Connect your own OpenSubsonic or Subsonic music server.",
+  "permissions": {
+    "network": [
+      "*"
+    ]
+  },
+  "musicxArtworkResolver": true,
+  "navigation": [
+    {
+      "title": "Library",
+      "page": "library"
+    },
+    {
+      "title": "Recently added",
+      "page": "newest:0"
+    },
+    {
+      "title": "Albums",
+      "page": "albums:0"
+    },
+    {
+      "title": "Artists",
+      "page": "artists:0"
+    }
+  ],
+  "settings": [
+    {
+      "key": "server",
+      "label": "Server URL",
+      "help": "Include any server subpath, for example https://music.example.com/navidrome. HTTP exposes credentials in every authentication mode; use HTTPS remotely. Save this setting to allow access to your server."
+    },
+    {
+      "key": "username",
+      "label": "Username",
+      "help": "Required for password authentication. Leave blank when using an API key."
+    },
+    {
+      "key": "password",
+      "label": "Password",
+      "help": "Stored only in this device's source settings."
+    },
+    {
+      "key": "apiKey",
+      "label": "API key",
+      "help": "A saved API key takes priority and requires server support. Clear it to use a username and password."
+    },
+    {
+      "key": "authMethod",
+      "label": "Password authentication",
+      "value": "token",
+      "options": [
+        {
+          "value": "token",
+          "label": "Salted token"
+        },
+        {
+          "value": "password",
+          "label": "Legacy password (LDAP/PAM)"
+        }
+      ]
+    }
+  ],
+  "repository": "https://github.com/popomore/mygo-music-opensubsonic"
+}

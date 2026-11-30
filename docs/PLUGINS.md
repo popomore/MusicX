@@ -51,11 +51,13 @@ cargo run --release --locked -- plugin-install /path/to/plugin
 cargo run --release --locked -- plugin-update /path/to/plugin
 ```
 
-The repository includes an [OpenSubsonic source](../plugins/opensubsonic/README.md)
-at `plugins/opensubsonic`. Install that directory with the command above, then
-configure your server and account in Music Sources. It provides read-only
+The [OpenSubsonic source](https://github.com/popomore/mygo-music-opensubsonic)
+is maintained in its own repository. Add `popomore/mygo-music-opensubsonic` in
+Music Sources, then configure your server and account. It provides read-only
 library browsing, search, playlist/liked imports, streaming and lyrics through
-the existing MyGo adapter. It is not yet published in the remote catalog.
+the MyGo adapter. Direct repository installation works without a catalog entry.
+MusicX keeps an [offline integration snapshot](../crates/mygo-plugin/tests/fixtures/opensubsonic/README.md)
+with its upstream commit and payload hashes in `UPSTREAM.json`.
 
 Close MusicX before using the local-directory update command. `plugin-update` requires the same plugin ID to be installed already. Cached custom catalog snapshots continue to pin the corresponding repository to their specified commit and hashes; updating does not silently bypass that pin.
 
