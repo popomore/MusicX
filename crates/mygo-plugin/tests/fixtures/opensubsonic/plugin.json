@@ -1,7 +1,7 @@
 {
   "id": "opensubsonic",
   "name": "OpenSubsonic",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "main": "index.js",
   "playback": "stream",
   "description": "Connect your own OpenSubsonic or Subsonic music server.",

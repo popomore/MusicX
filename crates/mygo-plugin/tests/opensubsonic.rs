@@ -241,10 +241,18 @@ impl Server {
                                 .unwrap();
                             assert_eq!(query[&format!("{field}Count")], "51");
                             let offset: usize = query[&format!("{field}Offset")].parse().unwrap();
-                            let items: Vec<_> = (offset..51).map(|i| match field {
+                            let mut items: Vec<_> = (offset..51).map(|i| match field {
                                 "song" => song(i), "album" => album(i),
                                 _ => json!({"id":format!("artist:{i}"),"name":format!("Artist {i}")}),
                             }).collect();
+                            if query["query"] == "oversized" {
+                                let valid = items[0].clone();
+                                let mut ascii = valid.clone();
+                                ascii["id"] = json!("x".repeat(480));
+                                let mut unicode = valid.clone();
+                                unicode["id"] = json!("曲".repeat(180));
+                                items = vec![ascii, unicode, valid];
+                            }
                             success(json!({"searchResult3":{field:items}}))
                         }
                     }
@@ -279,6 +287,9 @@ impl Server {
                             "null-count" => playlist["songCount"] = Value::Null,
                             "negative-count" => playlist["songCount"] = json!(-1),
                             "fractional-count" => playlist["songCount"] = json!(2.5),
+                            "oversized-entry" => {
+                                playlist["entry"][1]["id"] = json!("曲".repeat(180))
+                            }
                             "empty" => {
                                 playlist["songCount"] = json!(0);
                                 playlist.as_object_mut().unwrap().remove("entry");
@@ -422,6 +433,29 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
     assert_eq!(search(SourceSearchKind::Albums, 0).albums.len(), 50);
     assert_eq!(search(SourceSearchKind::Artists, 0).artists.len(), 50);
     assert!(search(SourceSearchKind::Shows, 0).shows.is_empty());
+    // The actual QuickJS package must preserve valid siblings and enforce the
+    // host's byte limit, not only JavaScript's UTF-16 string length.
+    for kind in [
+        SourceSearchKind::Tracks,
+        SourceSearchKind::Albums,
+        SourceSearchKind::Artists,
+    ] {
+        let result = source
+            .search(
+                "mygo:opensubsonic",
+                SourceSearchRequest {
+                    query: "oversized".into(),
+                    kind,
+                    offset: 0,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            result.tracks.len() + result.albums.len() + result.artists.len(),
+            1
+        );
+        assert!(!result.more);
+    }
     let cover = first.tracks[0].track.cover_url.as_ref().unwrap();
     assert!(cover.contains("musicx-plugin=opensubsonic"));
     assert!(!cover.contains("apiKey=") && !cover.contains("&t=") && !cover.contains("&u="));
@@ -487,6 +521,7 @@ fn opensubsonic_package_connects_browses_imports_and_streams() {
         "null-count",
         "negative-count",
         "fractional-count",
+        "oversized-entry",
     ] {
         assert!(
             source

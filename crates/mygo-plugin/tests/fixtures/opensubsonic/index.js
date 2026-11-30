@@ -121,16 +121,41 @@ async function api(method, params = {}) {
 }
 
 function rows(value) { return Array.isArray(value) ? value : []; }
+function invalidIdentity() {
+  const error = failure('The server returned an invalid item identifier.');
+  error.invalidItemId = true;
+  return error;
+}
 function identity(value) {
   if (value == null || String(value).length === 0 || String(value).length > 512) {
-    throw failure('The server returned an invalid item identifier.');
+    throw invalidIdentity();
   }
   return String(value);
 }
 function scopedId(value) {
   // Server-local IDs are opaque. Include the full base path, since two servers
   // can share an origin, and keep credentials out of the persisted identity.
-  return identity('os:' + JSON.stringify([configuration().server, identity(value)]));
+  const id = 'os:' + JSON.stringify([configuration().server, identity(value)]);
+  // MusicX bounds track IDs in UTF-8 bytes, including the server and JSON escapes.
+  if (new TextEncoder().encode(id).length > 512) throw invalidIdentity();
+  return id;
+}
+function catalogItems(items, convert) {
+  return rows(items).flatMap(item => {
+    try { return [convert(item)]; }
+    catch (error) {
+      if (!error.invalidItemId) throw error;
+      return []; // One unusable ID must not hide the rest of a catalog page.
+    }
+  });
+}
+function referenceId(value) {
+  if (value == null) return '';
+  try { return scopedId(value); }
+  catch (error) {
+    if (!error.invalidItemId) throw error;
+    return ''; // Keep display metadata when a related item cannot be addressed.
+  }
 }
 function serverId(value) {
   let parts;
@@ -151,14 +176,14 @@ function cover(id) {
   return id == null ? undefined : endpoint(configuration(), 'getCoverArt', { id, size: 600 }, false);
 }
 function artists(item) {
-  return rows(item.artists).length ? item.artists.map(a => ({ id: a.id == null ? '' : scopedId(a.id), name: a.name || '' }))
-    : item.artist ? [{ id: item.artistId == null ? '' : scopedId(item.artistId), name: item.artist }] : [];
+  return rows(item.artists).length ? item.artists.map(a => ({ id: referenceId(a.id), name: a.name || '' }))
+    : item.artist ? [{ id: referenceId(item.artistId), name: item.artist }] : [];
 }
 function track(item) {
   return {
     id: scopedId(item.id), name: item.title || item.name || identity(item.id),
     artists: artists(item), duration: Math.max(0, Number(item.duration) || 0) * 1000,
-    album: item.albumId == null ? undefined : { id: scopedId(item.albumId), name: item.album || '' },
+    album: item.albumId == null ? undefined : { id: referenceId(item.albumId), name: item.album || '' },
     imageUrl: cover(item.coverArt),
   };
 }
@@ -204,23 +229,23 @@ export async function search({ query, kind = 'tracks', offset = 0 }) {
   const result = (await api('search3', params)).searchResult3;
   const items = rows(result?.[field]);
   const convert = { tracks: track, albums: albumItem, artists: artistItem }[kind];
-  return { [kind]: items.slice(0, PAGE_SIZE).map(convert), more: items.length > PAGE_SIZE };
+  return { [kind]: catalogItems(items.slice(0, PAGE_SIZE), convert), more: items.length > PAGE_SIZE };
 }
 
 export async function album({ id }) {
   const result = (await api('getAlbum', { id: serverId(id) })).album;
   if (!result) throw failure('The server returned an invalid Subsonic response.');
-  return { album: albumItem(result), tracks: rows(result.song).map(track) };
+  return { album: albumItem(result), tracks: catalogItems(result.song, track) };
 }
 
 export async function artist({ id }) {
   const result = (await api('getArtist', { id: serverId(id) })).artist;
   if (!result) throw failure('The server returned an invalid Subsonic response.');
-  return { ...artistItem(result), albums: rows(result.album).map(albumItem), tracks: [] };
+  return { ...artistItem(result), albums: catalogItems(result.album, albumItem), tracks: [] };
 }
 
 export async function playlists() {
-  return rows((await api('getPlaylists')).playlists?.playlist).map(playlistItem);
+  return catalogItems((await api('getPlaylists')).playlists?.playlist, playlistItem);
 }
 
 export async function playlist({ id }) {
@@ -232,6 +257,7 @@ export async function playlist({ id }) {
       result.songCount > MAX_ITEMS || result.songCount !== entries.length) {
     throw failure('The playlist is incomplete or exceeds 10,000 tracks.');
   }
+  // Imports must remain complete: reject an unrepresentable track, never skip it.
   return { ...playlistItem(result), tracks: entries.map(track) };
 }
 
@@ -239,6 +265,7 @@ export async function liked({ offset = 0 } = {}) {
   offset = offsetValue(offset);
   const songs = rows((await api('getStarred2')).starred2?.song);
   if (songs.length > MAX_ITEMS) throw failure('The collection exceeds 10,000 tracks.');
+  // The host imports all pages; propagate invalid IDs instead of a partial copy.
   return { tracks: songs.slice(offset, offset + PAGE_SIZE).map(track), more: songs.length > offset + PAGE_SIZE };
 }
 
@@ -264,7 +291,7 @@ export async function browse({ page = 'library' }) {
   const selected = kind === 'artists' ? items.slice(offset, offset + PAGE_SIZE) : items.slice(0, PAGE_SIZE);
   const more = kind === 'artists' ? items.length > offset + PAGE_SIZE : items.length > PAGE_SIZE;
   return { title: host.t(kind === 'artists' ? 'Artists' : kind === 'newest' ? 'Recently added' : 'Albums'),
-    [kind === 'artists' ? 'artists' : 'albums']: selected.map(kind === 'artists' ? artistItem : albumItem),
+    [kind === 'artists' ? 'artists' : 'albums']: catalogItems(selected, kind === 'artists' ? artistItem : albumItem),
     links: more ? [{ title: host.t('Next page'), page: `${kind}:${offset + PAGE_SIZE}` }] : [] };
 }
 
