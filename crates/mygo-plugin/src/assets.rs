@@ -189,6 +189,13 @@ impl<'a> Artwork<'a> {
         let mut url = self.base(value)?;
         if url.scheme() == "file"
             || self.explicit(&url)
+            || self.context.as_ref().is_some_and(|c| {
+                c.manifest
+                    .metadata
+                    .get("musicxArtworkResolver")
+                    .and_then(Value::as_bool)
+                    == Some(true)
+            })
             || self
                 .context
                 .as_ref()
@@ -214,7 +221,33 @@ pub fn image(plugin: &str, value: &str) -> Result<Vec<u8>> {
         ensure!(bytes.len() <= 4 * 1024 * 1024, tr!("Artwork exceeds 4 MiB"));
         return Ok(bytes);
     }
-    let context = artwork.context.context(tr!("Invalid artwork URL"))?;
+    let mut context = artwork.context.context(tr!("Invalid artwork URL"))?;
+    if context
+        .manifest
+        .metadata
+        .get("musicxArtworkResolver")
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
+        let resolved = mygo::invoke(plugin, "artwork", json!({"url":url.as_str()}))?;
+        let target = Url::parse(
+            resolved["url"]
+                .as_str()
+                .context(tr!("Invalid artwork URL"))?,
+        )?;
+        // Credentials may be added at request time, but the resolver cannot
+        // change the server or inherit permission from a previous response.
+        context = RequestContext::new(plugin)?;
+        ensure!(
+            target.origin() == url.origin()
+                && target.username().is_empty()
+                && target.password().is_none()
+                && mygo::permitted(&target, &context.grants),
+            tr!("Invalid artwork URL")
+        );
+        url = target;
+        url.set_fragment(None);
+    }
     let headers = context.headers(&url, "image")?;
     let host = url.host_str().unwrap_or_default().to_owned();
     let origin = url.origin();
@@ -239,9 +272,9 @@ pub fn image(plugin: &str, value: &str) -> Result<Vec<u8>> {
     }
     let response = request
         .send()
-        .context(tr!("Artwork download failed"))?
+        .map_err(|_| anyhow::anyhow!(tr!("Artwork download failed")))?
         .error_for_status()
-        .context(tr!("The source rejected the artwork request"))?;
+        .map_err(|_| anyhow::anyhow!(tr!("The source rejected the artwork request")))?;
     let mut bytes = Vec::new();
     response.take(4 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
     ensure!(bytes.len() <= 4 * 1024 * 1024, tr!("Artwork exceeds 4 MiB"));
