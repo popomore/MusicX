@@ -212,10 +212,10 @@ pub fn episode_details(model: Model) -> impl IntoElement {
 }
 
 pub fn browse(model: Model) -> impl IntoElement {
-    dynamic(move || {
+    view().flex_1().min_h(px(0.0)).child(dynamic(move || {
         let initial = model.discovery.get().unwrap_or(Action::List);
         untracked(|| browser(model, initial))
-    })
+    }))
 }
 
 fn browser(model: Model, initial: Action) -> impl IntoElement {
@@ -300,103 +300,116 @@ fn browser_content(model: Model, this: Browser) -> impl IntoElement {
             },
             || caption(tr!("No content from this source. Try refreshing.")),
         ))
-        .child(
-            virtual_list(
-                move || this.page.with(|p| p.collections.len() + p.tracks.len()),
-                move |at| {
-                    let collection =
-                        move || this.page.with(|p| p.collections.get(at.index()).cloned());
-                    let track = move || {
-                        this.page.with(|p| {
-                            at.index()
-                                .checked_sub(p.collections.len())
-                                .and_then(|i| p.tracks.get(i).cloned())
-                        })
-                    };
-                    button()
-                        .disabled(move || {
-                            this.busy.get()
-                                || model.starting.get()
-                                || (collection().is_none() && !this.page.with(|p| p.playable))
-                        })
-                        .accessibility_label(move || {
-                            Some(SharedString::from(
-                                collection()
-                                    .map(|c| tr!("Open {}", c.name))
-                                    .or_else(|| {
-                                        track().map(|t| {
-                                            if this.page.with(|p| p.playable) {
-                                                tr!("Play {}", t.title)
-                                            } else {
-                                                t.title
-                                            }
-                                        })
-                                    })
-                                    .unwrap_or_default(),
-                            ))
-                        })
-                        .on_press(move || {
-                            if let Some(c) = collection() {
-                                this.next(c.kind, c.id, c.name);
-                            } else if this.page.with(|p| p.playable)
-                                && let Some(index) = this
-                                    .page
-                                    .with(|p| at.index().checked_sub(p.collections.len()))
-                            {
-                                model.play_source(this.page.get(), this.action.with(source), index);
-                            }
-                        })
-                        .w_full()
-                        .h(px(64.0))
-                        .px(px(6.0))
-                        .gap(px(8.0))
-                        .flex_row()
-                        .items_center()
-                        .rounded(px(6.0))
-                        .hover(|s| s.bg(theme().muted))
-                        .child(artwork(
-                            move || {
-                                collection()
-                                    .and_then(|c| c.cover_url)
-                                    .or_else(|| track().and_then(|t| t.cover_url))
-                            },
-                            move || tr!("Source artwork").into(),
-                            36.0,
-                        ))
-                        .child(
-                            view()
-                                .flex_1()
-                                .min_w(px(0.0))
-                                .gap(px(3.0))
-                                .child(
-                                    text(move || {
-                                        collection()
-                                            .map(|c| c.name)
-                                            .or_else(|| track().map(|t| t.title))
-                                            .unwrap_or_default()
-                                    })
-                                    .text_size(px(13.0))
-                                    .number_of_lines(1)
-                                    .text_color(move || theme().foreground),
-                                )
-                                .child(caption(move || {
+        .child(when(
+            // Recreate cells after refresh clears the page. NSH 0.4.0 retains
+            // empty recycled cells when a virtual list goes from zero rows back
+            // to nonempty; the empty state above already handles zero rows.
+            move || {
+                this.page
+                    .with(|p| !p.collections.is_empty() || !p.tracks.is_empty())
+            },
+            move || {
+                virtual_list(
+                    move || this.page.with(|p| p.collections.len() + p.tracks.len()),
+                    move |at| {
+                        let collection =
+                            move || this.page.with(|p| p.collections.get(at.index()).cloned());
+                        let track = move || {
+                            this.page.with(|p| {
+                                at.index()
+                                    .checked_sub(p.collections.len())
+                                    .and_then(|i| p.tracks.get(i).cloned())
+                            })
+                        };
+                        button()
+                            .disabled(move || {
+                                this.busy.get()
+                                    || model.starting.get()
+                                    || (collection().is_none() && !this.page.with(|p| p.playable))
+                            })
+                            .accessibility_label(move || {
+                                Some(SharedString::from(
                                     collection()
-                                        .map(|c| c.description)
+                                        .map(|c| tr!("Open {}", c.name))
                                         .or_else(|| {
                                             track().map(|t| {
-                                                t.episode.map_or(t.artist, |e| e.published)
+                                                if this.page.with(|p| p.playable) {
+                                                    tr!("Play {}", t.title)
+                                                } else {
+                                                    t.title
+                                                }
                                             })
                                         })
-                                        .unwrap_or_default()
-                                })),
-                        )
-                },
-            )
-            .flex_1()
-            .min_h(px(0.0))
-            .estimated_item_size(px(64.0))
-            .label(tr!("Source releases and podcasts")),
-        )
+                                        .unwrap_or_default(),
+                                ))
+                            })
+                            .on_press(move || {
+                                if let Some(c) = collection() {
+                                    this.next(c.kind, c.id, c.name);
+                                } else if this.page.with(|p| p.playable)
+                                    && let Some(index) = this
+                                        .page
+                                        .with(|p| at.index().checked_sub(p.collections.len()))
+                                {
+                                    model.play_source(
+                                        this.page.get(),
+                                        this.action.with(source),
+                                        index,
+                                    );
+                                }
+                            })
+                            .w_full()
+                            .h(px(64.0))
+                            .px(px(6.0))
+                            .gap(px(8.0))
+                            .flex_row()
+                            .items_center()
+                            .rounded(px(6.0))
+                            .hover(|s| s.bg(theme().muted))
+                            .child(artwork(
+                                move || {
+                                    collection()
+                                        .and_then(|c| c.cover_url)
+                                        .or_else(|| track().and_then(|t| t.cover_url))
+                                },
+                                move || tr!("Source artwork").into(),
+                                36.0,
+                            ))
+                            .child(
+                                view()
+                                    .flex_1()
+                                    .min_w(px(0.0))
+                                    .gap(px(3.0))
+                                    .child(
+                                        text(move || {
+                                            collection()
+                                                .map(|c| c.name)
+                                                .or_else(|| track().map(|t| t.title))
+                                                .unwrap_or_default()
+                                        })
+                                        .text_size(px(13.0))
+                                        .number_of_lines(1)
+                                        .text_color(move || theme().foreground),
+                                    )
+                                    .child(caption(move || {
+                                        collection()
+                                            .map(|c| c.description)
+                                            .or_else(|| {
+                                                track().map(|t| {
+                                                    t.episode.map_or(t.artist, |e| e.published)
+                                                })
+                                            })
+                                            .unwrap_or_default()
+                                    })),
+                            )
+                    },
+                )
+                .flex_1()
+                .min_h(px(0.0))
+                .estimated_item_size(px(64.0))
+                .label(tr!("Source releases and podcasts"))
+            },
+        ))
         .child(when(
             move || {
                 this.page.with(|p| p.more) && this.action.with(|a| matches!(a, Action::Show { .. }))
