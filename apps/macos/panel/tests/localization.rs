@@ -244,6 +244,121 @@ fn source_playback_capability() {
     }
 }
 
+fn artist_fixture() -> protocol::SourcePage {
+    protocol::SourcePage {
+        id: "artist".into(),
+        title: "[Unknown Artist]".into(),
+        collections: vec![protocol::SourceCollection {
+            kind: protocol::SourceCollectionKind::Album,
+            id: "album".into(),
+            name: "[Unknown Album]".into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+fn album_fixture() -> protocol::SourcePage {
+    protocol::SourcePage {
+        id: "album".into(),
+        title: "[Unknown Album]".into(),
+        playable: true,
+        tracks: vec![
+            serde_json::from_value(serde_json::json!({
+                "id":1,"title":"Fixture song","artist":"[Unknown Artist]","duration":42
+            }))
+            .unwrap(),
+        ],
+        ..Default::default()
+    }
+}
+
+#[component]
+fn LoadedArtistScreen() -> impl IntoElement {
+    discovery_ui::preview_page(model::Model::new(), artist_fixture())
+}
+
+#[component]
+fn AsyncArtistScreen() -> impl IntoElement {
+    let model = model::Model::new();
+    model
+        .discovery
+        .set(Some(protocol::MusicSourceAction::Artist {
+            source: "mygo:fixture".into(),
+            id: "artist".into(),
+        }));
+    discovery_ui::browse(model)
+}
+
+#[component]
+fn EmptyArtistScreen() -> impl IntoElement {
+    let model = model::Model::new();
+    model
+        .discovery
+        .set(Some(protocol::MusicSourceAction::Artist {
+            source: "mygo:fixture".into(),
+            id: "empty".into(),
+        }));
+    discovery_ui::browse(model)
+}
+
+fn source_async_collections(gate: &Arc<(Mutex<bool>, std::sync::Condvar)>) {
+    let config = |root| {
+        let mut config = EngineConfig::new(root);
+        config.viewport = Size::new(px(440.0), px(600.0));
+        config.environment.window = config.viewport;
+        config
+    };
+    let mut loaded = Headless::start(config(Root::of::<LoadedArtistScreen>())).unwrap();
+    loaded.first_render().unwrap();
+    assert!(
+        loaded.shows("[Unknown Album]"),
+        "preloaded artist album row"
+    );
+    drop(loaded);
+
+    let mut app = Headless::start(config(Root::of::<AsyncArtistScreen>())).unwrap();
+    app.first_render().unwrap();
+    assert!(!app.shows("[Unknown Album]"));
+    *gate.0.lock().unwrap() = true;
+    gate.1.notify_all();
+    app.wait_for("text:[Unknown Artist]").unwrap();
+    app.wait_for("text:[Unknown Album]")
+        .expect("async artist response must create the album row");
+    app.press(protocol::tr!("Refresh")).unwrap();
+    app.wait_for("text:[Unknown Album]").unwrap();
+    app.press(&format!(
+        "label:{}",
+        protocol::tr!("Open {}", "[Unknown Album]")
+    ))
+    .unwrap();
+    app.wait_for("text:Fixture song").unwrap();
+    assert!(
+        app.screen()
+            .matches(&format!(
+                "label:{}",
+                protocol::tr!("Play {}", "Fixture song")
+            ))
+            .unwrap()
+    );
+    app.press(protocol::tr!("Refresh")).unwrap();
+    app.wait_for("text:Fixture song").unwrap();
+    app.press(protocol::tr!("Back")).unwrap();
+    app.wait_for("text:[Unknown Artist]").unwrap();
+    app.wait_for("text:[Unknown Album]").unwrap();
+    drop(app);
+
+    let mut empty = Headless::start(config(Root::of::<EmptyArtistScreen>())).unwrap();
+    empty.first_render().unwrap();
+    empty.wait_for("text:Empty artist").unwrap();
+    assert!(empty.shows(protocol::tr!(
+        "No content from this source. Try refreshing."
+    )));
+    println!(
+        "source details: async artist album, refresh, album track, back navigation and empty state passed"
+    );
+}
+
 fn player_layout() {
     let mut config = EngineConfig::new(Root::of::<ui::App>());
     config.viewport = Size::new(px(320.0), px(512.0));
@@ -760,6 +875,7 @@ fn radio_flow() {
     let plays = Arc::new(AtomicUsize::new(0));
     let gate = Arc::new((Mutex::new(false), Condvar::new()));
     let history_gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let source_gate = Arc::new((Mutex::new(false), Condvar::new()));
     let history_requests = Arc::new(AtomicUsize::new(0));
     let settings = Arc::new(SettingsFixture::default());
     let listener = std::net::TcpListener::bind(protocol::address()).unwrap();
@@ -772,6 +888,7 @@ fn radio_flow() {
     let server_plays = plays.clone();
     let server_gate = gate.clone();
     let server_history_gate = history_gate.clone();
+    let server_source_gate = source_gate.clone();
     let server_history_requests = history_requests.clone();
     let server_settings = settings.clone();
     std::thread::spawn(move || {
@@ -781,6 +898,7 @@ fn radio_flow() {
             let plays = server_plays.clone();
             let gate = server_gate.clone();
             let history_gate = server_history_gate.clone();
+            let source_gate = server_source_gate.clone();
             let history_requests = server_history_requests.clone();
             let settings = server_settings.clone();
             std::thread::spawn(move || {
@@ -854,6 +972,26 @@ fn radio_flow() {
                     serde_json::json!([])
                 } else if first.starts_with("POST /ui/music-sources") {
                     match serde_json::from_slice::<protocol::MusicSourceAction>(body).unwrap() {
+                        protocol::MusicSourceAction::Artist { id, .. } => {
+                            let (lock, ready) = &*source_gate;
+                            drop(
+                                ready
+                                    .wait_while(lock.lock().unwrap(), |released| !*released)
+                                    .unwrap(),
+                            );
+                            serde_json::to_value(if id == "empty" {
+                                protocol::SourcePage {
+                                    title: "Empty artist".into(),
+                                    ..Default::default()
+                                }
+                            } else {
+                                artist_fixture()
+                            })
+                            .unwrap()
+                        }
+                        protocol::MusicSourceAction::Album { .. } => {
+                            serde_json::to_value(album_fixture()).unwrap()
+                        }
                         protocol::MusicSourceAction::AutoUpdateSettings => {
                             let directory = protocol::data_dir().unwrap();
                             let enabled =
@@ -946,6 +1084,13 @@ fn radio_flow() {
         }
     });
     remote::start().unwrap();
+    if std::env::var("MUSICX_LOCALIZATION_CASE").as_deref() == Ok("source-async") {
+        source_async_collections(&source_gate);
+        return;
+    }
+    if std::env::var_os("MUSICX_LOCALIZATION_CASE").is_none() {
+        source_async_collections(&source_gate);
+    }
     if std::env::var("MUSICX_LOCALIZATION_CASE").as_deref() == Ok("plugin-sync") {
         plugin_preference_polling(&settings);
         return;
@@ -1046,7 +1191,7 @@ fn radio_flow() {
 fn exercise() {
     if matches!(
         std::env::var("MUSICX_LOCALIZATION_CASE").as_deref(),
-        Ok("history-race" | "plugin-sync" | "cloud-error")
+        Ok("history-race" | "plugin-sync" | "cloud-error" | "source-async")
     ) {
         radio_flow();
         return;
