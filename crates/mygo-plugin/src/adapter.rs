@@ -2,7 +2,7 @@
 use crate::{MyGo, assets, discovery, music_sources, mygo, plugin_updates};
 use anyhow::{Context, Result, ensure};
 use music_sources::{get_source, plugin};
-use musicx_core::{metadata, protocol::*};
+use musicx_core::protocol::*;
 use musicx_plugin::PluginSource;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -35,6 +35,7 @@ fn playlists(source: &str) -> Result<Vec<SourcePlaylist>> {
         .or_else(|| v["playlists"].as_array())
         .context(tr!("The source returned no playlist list"))?;
     ensure!(rows.len() <= 1000, tr!("Too many source playlists"));
+    let artwork = assets::Artwork::new(id);
     Ok(rows
         .iter()
         .filter_map(|v| {
@@ -43,7 +44,7 @@ fn playlists(source: &str) -> Result<Vec<SourcePlaylist>> {
                 .map(str::to_owned)
                 .or_else(|| v["id"].as_u64().map(|v| v.to_string()))?;
             Some(SourcePlaylist {
-                cover_url: v["imageUrl"].as_str().and_then(metadata::artwork_url),
+                cover_url: v["imageUrl"].as_str().and_then(|url| artwork.url(url)),
                 id,
                 name: v["name"]
                     .as_str()
