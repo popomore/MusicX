@@ -20,6 +20,7 @@ export default defineConfig({
         command: "astro build",
         cache: {
           env: ["NODE_ENV", "VITE_*", "PUBLIC_*"],
+          untrackedEnv: ["ASTRO_TELEMETRY_DISABLED", "TELEMETRY_DISABLED"],
           input: [
             { auto: true },
             "src/**",
