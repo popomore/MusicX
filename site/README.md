@@ -6,19 +6,32 @@ screenshots, tests, npm lockfile and tooling.
 
 ## Development
 
-Use Node 26.13.0 (the repository's CI version) and npm. From this directory:
+Use Node 26.13.0 (the repository's CI version) and npm 11.20.0, pinned in
+`package.json`. Vite Plus 1.8.0 owns formatting, lint and integrated type checks
+in `vite.config.ts`; Astro keeps its framework compiler. From this directory:
 
 ```sh
 npm ci
 npm run dev
 npm run typecheck
-npm run lint
+npm run check
 npm test
 npm run check:deploy
 ```
 
 `npm test` builds the site and checks the actual static HTML, assets, download
 links, language metadata, sitemap, 404 page and Worker environment separation.
+`lint` is an alias for the same non-fixing `vp check`. The original native lint
+rules and Astro globals remain in the shared configuration. The strict JSON
+consumer of `wrangler.jsonc` is preserved through a formatter override.
+
+`build` runs the cached `bundle` task. Its successful outputs include both
+`dist/` and `.astro/`; source, configuration, npm lockfile, mode arguments and
+public build environment changes invalidate the task. Tests and deployments
+are uncached. For an uncached site build, run `npx --no-install astro build`; the built-in
+`vp build` invokes Vite directly and does not run Astro. This local task cache is
+not persisted across CI jobs.
+
 `check:deploy` packages both environments without uploading. It does not verify
 Cloudflare credentials, domain ownership or the running website.
 

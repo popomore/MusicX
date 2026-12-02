@@ -1,4 +1,4 @@
-export type Locale = 'en' | 'zh';
+export type Locale = "en" | "zh";
 
 export interface Feature {
   title: string;
@@ -35,7 +35,7 @@ export interface ProductCopy {
 }
 
 export interface Product {
-  id: 'musicx' | 'folio';
+  id: "musicx" | "folio";
   name: string;
   repository: string;
   guide: string;
