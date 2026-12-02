@@ -28,7 +28,8 @@ consumer of `wrangler.jsonc` is preserved through a formatter override.
 `build` runs the cached `bundle` task. Its successful outputs include both
 `dist/` and `.astro/`; source, configuration, npm lockfile, mode arguments and
 public build environment changes invalidate the task. Tests and deployments
-are uncached. `vp build` alone bypasses task caching. This local task cache is
+are uncached. For an uncached site build, run `npx --no-install astro build`; the built-in
+`vp build` invokes Vite directly and does not run Astro. This local task cache is
 not persisted across CI jobs.
 
 `check:deploy` packages both environments without uploading. It does not verify
