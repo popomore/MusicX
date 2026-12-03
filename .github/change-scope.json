@@ -1,0 +1,10 @@
+{
+  "$schema": "https://raw.githubusercontent.com/popomore/github-actions/main/change-scope/schema-v1.json",
+  "schema": 1,
+  "ignore": ["site/**", ".github/workflows/site.yml", "docs/**/*.md", "README.md"],
+  "shared": [".github/workflows/ci-macos.yml", "scripts/**"],
+  "targets": {
+    "release-tests": ["apps/ios/package.py", "package.json", "package-lock.json", "release.config.mjs"],
+    "macos": ["apps/**", "assets/**", "crates/**", "vendor/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "run"]
+  }
+}
