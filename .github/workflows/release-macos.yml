@@ -139,6 +139,12 @@ jobs:
             echo '::error::The tag already exists. Recover the original run and its signed artifacts.'
             exit 1
           }
+      - if: steps.saved.outputs.exists != 'true' && steps.notary_input.outputs.exists != 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26.13.0'
+      - if: steps.saved.outputs.exists != 'true' && steps.notary_input.outputs.exists != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Install Rust
         if: steps.saved.outputs.exists != 'true' && steps.notary_input.outputs.exists != 'true'
         run: rustup toolchain install --no-self-update

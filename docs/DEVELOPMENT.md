@@ -56,6 +56,7 @@ identity and name are preserved. MCP tool schemas retain their static descriptio
 Run the packager from the repository root. It builds a DMG for the build machine's architecture with `MusicX.app` and an Applications shortcut. The app includes its panel and web sign-in helpers.
 
 ```sh
+npm ci --ignore-scripts --no-audit --no-fund
 sh scripts/package-macos.sh
 ```
 
