@@ -39,18 +39,25 @@ jobs:
 
   release-tests:
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.ci), 'release-tests')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    env:
+      RUN_RELEASE_TESTS: ${{ contains(fromJSON(needs.changes.outputs.ci), 'release-tests') }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: env.RUN_RELEASE_TESTS != 'true'
+        run: echo "Release tooling checks are outside the change scope."
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '26.13.0'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test release automation
+        if: env.RUN_RELEASE_TESTS == 'true'
         run: |
           python3 -m unittest discover -s scripts/tests -v
           npm test
@@ -107,9 +114,7 @@ jobs:
           MACOS_RESULT: ${{ needs.macos.result }}
         run: |
           test "$SCOPE_RESULT" = success
+          test "$RELEASE_RESULT" = success
           jq -e 'type == "array"' <<< "$SELECTED" >/dev/null
-          expected_result() {
-            jq -er --arg job "$1" 'if index($job) == null then "skipped" else "success" end' <<< "$SELECTED"
-          }
-          test "$RELEASE_RESULT" = "$(expected_result release-tests)"
-          test "$MACOS_RESULT" = "$(expected_result macos)"
+          expected_macos="$(jq -er 'if index("macos") == null then "skipped" else "success" end' <<< "$SELECTED")"
+          test "$MACOS_RESULT" = "$expected_macos"
