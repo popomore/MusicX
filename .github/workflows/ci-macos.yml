@@ -19,23 +19,52 @@ env:
   MACOSX_DEPLOYMENT_TARGET: '14.0'
 
 jobs:
-  release-tests:
+  changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      # Successful push CI is also the provenance check for macOS releases.
+      ci: ${{ github.event_name == 'push' && '["release-tests","macos"]' || steps.scope.outputs.ci }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: github.event_name == 'pull_request'
+        uses: popomore/github-actions/change-scope@c6942038f091cae8b32046b46130a498787cfb7f # PR #5
+        id: scope
+        with:
+          ci-config: .github/change-scope.json
+
+  release-tests:
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RUN_RELEASE_TESTS: ${{ contains(fromJSON(needs.changes.outputs.ci), 'release-tests') }}
+    steps:
+      - if: env.RUN_RELEASE_TESTS != 'true'
+        run: echo "Release tooling checks are outside the change scope."
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '26.13.0'
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: env.RUN_RELEASE_TESTS == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Test release automation
+        if: env.RUN_RELEASE_TESTS == 'true'
         run: |
           python3 -m unittest discover -s scripts/tests -v
           npm test
 
-  test:
+  macos:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.ci), 'macos')
     runs-on: macos-15
     timeout-minutes: 45
     env:
@@ -69,3 +98,23 @@ jobs:
       - name: Check iOS workspace lockfile
         working-directory: apps/ios
         run: cargo metadata --locked --format-version 1 > /dev/null
+
+  test:
+    needs: [changes, release-tests, macos]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require selected checks to pass
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          SELECTED: ${{ needs.changes.outputs.ci }}
+          RELEASE_RESULT: ${{ needs.release-tests.result }}
+          MACOS_RESULT: ${{ needs.macos.result }}
+        run: |
+          test "$SCOPE_RESULT" = success
+          test "$RELEASE_RESULT" = success
+          jq -e 'type == "array"' <<< "$SELECTED" >/dev/null
+          expected_macos="$(jq -er 'if index("macos") == null then "skipped" else "success" end' <<< "$SELECTED")"
+          test "$MACOS_RESULT" = "$expected_macos"
