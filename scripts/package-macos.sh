@@ -12,6 +12,11 @@ if [ -e "$output" ]; then
     echo "Output already exists: $output" >&2
     exit 1
 fi
+dmg_tool=node_modules/@popomore/github-actions/scripts/create-macos-dmg
+if [ ! -x "$dmg_tool" ]; then
+    echo 'Install release tooling with npm ci --ignore-scripts before packaging.' >&2
+    exit 1
+fi
 stage=$(mktemp -d "${TMPDIR:-/tmp}/musicx-dmg.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 if [ -n "${MUSICX_SPARKLE_PUBLIC_KEY:-}" ]; then
@@ -22,7 +27,7 @@ mkdir "$stage/volume"
 ./run package-app "$stage/volume/MusicX.app"
 codesign --verify --deep --strict "$stage/volume/MusicX.app"
 ln -s /Applications "$stage/volume/Applications"
-hdiutil create -quiet -format UDZO -volname MusicX -srcfolder "$stage/volume" "$stage/MusicX.dmg"
+"$dmg_tool" "$stage/volume" "$stage/MusicX.dmg" MusicX >&2
 if [ -n "${MUSICX_CODESIGN_IDENTITY:-}" ]; then
     codesign --sign "$MUSICX_CODESIGN_IDENTITY" --timestamp "$stage/MusicX.dmg"
 fi

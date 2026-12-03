@@ -20,6 +20,7 @@ For macOS packaging, supply the container, the playback helper's profile, and yo
 export MUSICX_ICLOUD_CONTAINER=iCloud.com.example.MusicX
 export MUSICX_ICLOUD_PROVISIONING_PROFILE=/path/to/MusicX.provisionprofile
 export MUSICX_CODESIGN_IDENTITY='Developer ID Application: Example (TEAMID)'
+npm ci --ignore-scripts --no-audit --no-fund
 sh scripts/package-macos.sh
 ```
 
