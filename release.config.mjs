@@ -1,14 +1,9 @@
-export const maintenanceBranch = /^\d+(?:\.\d+)?\.x$/;
+import { appleReleaseConfig } from '@popomore/github-actions/release/apple';
+export { maintenanceBranch } from '@popomore/github-actions/release/apple';
 
-export default {
-  branches: [
-    '+([0-9])?(.{+([0-9]),x}).x',
-    { name: 'release', channel: false },
-    { name: 'main', channel: 'preview', prerelease: 'preview' },
-  ],
-  tagFormat: 'v${version}',
-  plugins: [
-    ['@semantic-release/commit-analyzer', { preset: 'conventionalcommits' }],
-    './scripts/semantic-release/macos.mjs',
-  ],
-};
+export default appleReleaseConfig({
+  publisher: './scripts/semantic-release/macos.mjs',
+  previewBranch: 'main',
+  stableBranch: 'release',
+  maintenance: true,
+});
