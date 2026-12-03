@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { maintenanceBranch } from '../../release.config.mjs';
+import { verifyArtifactReceipt } from '@popomore/github-actions/release/apple';
 
 export const assetNames = ['MusicX-macos-arm64.dmg', 'MusicX-macos-arm64.dmg.sha256',
   'appcast.xml', 'appcast-all.xml', 'appcast-all.base'];
@@ -48,15 +48,5 @@ export function validatePlan(plan, expected = {}) {
 }
 
 export function validateAssets(plan, directory) {
-  const receipt = readJSON(resolve(directory, 'validated-artifacts.json'));
-  if (receipt.schema !== 1 || receipt.planSha256 !== digest(readFileSync(process.env.RELEASE_PLAN))
-      || receipt.sourceSha !== plan.sourceSha || receipt.tag !== plan.tag
-      || receipt.signingMode !== signingMode(plan)
-      || Object.keys(receipt.files).sort().join('\n') !== [...assetNames].sort().join('\n')) {
-    throw new Error('Artifacts do not match the immutable release plan');
-  }
-  for (const name of assetNames) {
-    if (digest(readFileSync(resolve(directory, name))) !== receipt.files[name]) throw new Error(`Artifact digest mismatch: ${name}`);
-  }
-  return receipt;
+  return verifyArtifactReceipt({ plan, directory, planFile: process.env.RELEASE_PLAN, assetNames, signingMode: signingMode(plan) });
 }

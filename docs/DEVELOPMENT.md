@@ -140,6 +140,18 @@ python3 scripts/package-testflight-macos.py --prepare-only \
 
 The [Conventional Commit rules](../AGENTS.md#contributions) control versions: `feat` is minor, `fix`/`perf` are patch, and `!` or `BREAKING CHANGE:` is major. Other types do not publish by themselves. semantic-release 26.0.1 and the conventional-commits preset generate grouped English notes with commit/issue links, followed by installation and signing information. Preview notes are incremental; stable notes include changes across the Preview cycle. The npm package is private tooling only: no npm publication, release commits, version-file updates or automatic PR/issue comments. Cargo versions stay unchanged. Existing `v1.0.0` establishes the stable baseline; old timestamp Preview tags remain usable but are no longer generated.
 
+The committed npm lockfile pins the public `popomore/github-actions` source at `98cfb7185167f73f9263bb6b061d9d5176b465cf`. Branch configuration, installation-token preparation, immutable artifact receipts and packaged-release identity checks use its shared Apple helpers; MusicX keeps its product adapter, signing rules, build counter, CI dispatcher and recovery flow. This is the latest merged public main revision. The pending shared tooling PR #3 contains new channel interfaces and is separate from this compatible helper upgrade.
+
+Validate helper upgrades with Node 26.13.0 or newer and the committed lockfile:
+
+```bash
+npm ci --ignore-scripts --no-audit --no-fund
+npm test
+python3 -m unittest discover -s scripts/tests -v
+```
+
+The Python release tests require Python 3.12 or newer and an OpenSSL 3 executable with Ed25519 support on `PATH`. These checks run without publication credentials; native workspace tests and signing acceptance remain separate checks.
+
 Two pre-policy Chinese commit subjects have explicit English renderings keyed by their immutable commit hashes. This affects note generation only; version analysis, historical commits and source links remain intact. Unrecognized Chinese, Japanese or Korean note text stops planning for review rather than silently publishing untranslated notes.
 
 [macOS CI](../.github/workflows/ci-macos.yml) runs formatting, locked workspace/iOS metadata checks, and Python/Node release tests on PRs and pushes to all release branches. The separate [Commit Policy workflow](../.github/workflows/commit-policy.yml) checks the PR title and handwritten commits from JSON fetched through a read-only token. PR title/body edits rerun only this metadata check, so bot-written release summaries cannot cancel a queued build. It checks out only the trusted base SHA. The initial policy migration uses a small inline bootstrap check when the base predates the validator; subsequent PRs use the base revision's rules. This is a structural/character check; reviewers still assess English quality, accurate change types and the final merge method. Business PRs use Squash; cross-branch synchronization PRs use Merge commit. GitHub-generated merge/revert messages and historical commits carried by trusted synchronization are allowed.

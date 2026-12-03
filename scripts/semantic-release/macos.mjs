@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { writeFileSync } from 'node:fs';
 import { git, readJSON, validatePlan, validateAssets, signingMode } from './state.mjs';
+import { verifyPlannedRelease } from '@popomore/github-actions/release/apple';
 
 // Render pre-policy subjects in English without rewriting their commits or links.
 const legacySubjects = new Map([
@@ -39,8 +40,7 @@ export async function generateNotes(_config, context) {
 export async function verifyRelease(_config, context) {
   if (context.env.RELEASE_MODE !== 'publish') return;
   const plan = planned(context);
-  if (context.nextRelease.gitTag !== plan.tag || context.nextRelease.version !== plan.version
-      || context.nextRelease.gitHead !== plan.sourceSha) throw new Error('The release changed after packaging; refusing to tag');
+  verifyPlannedRelease(plan, context.nextRelease);
   validateAssets(plan, context.env.RELEASE_ARTIFACTS);
 }
 
