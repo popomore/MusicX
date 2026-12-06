@@ -830,7 +830,7 @@ pub fn sources_view(
                         .child(when(move||this.managing.get(),move||view().gap(px(5.0))
                             .child(action(tr!("Check for updates"),move||this.busy.get(),move||this.check_update()))
                             .child(when(move||this.selected.with(|s|s.as_ref().is_some_and(|s|s.repository.is_some())),move||action(tr!("Update source"),move||this.busy.get(),move||this.update())))
-                            .child(when(move||this.selected.with(|s|s.as_ref().is_some_and(|s|s.repository.is_some())),||caption(tr!("Update older plugins manually once to enable automatic updates. Updating replaces plugin files."))))
+                            .child(when(move||this.selected.with(|s|s.as_ref().is_some_and(|s|s.repository.is_some())),||caption(tr!("If an older plugin cannot be verified, update it manually to enable automatic updates. Updating replaces plugin files."))))
                             .child(action(tr!("Remove source"),move||this.busy.get(),move||this.removing.set(true)))
                             .child(when(move||this.removing.get(),move||view().gap(px(4.0))
                                 .child(caption(tr!("Local playlists will be kept. Add the source again to play its tracks.")))

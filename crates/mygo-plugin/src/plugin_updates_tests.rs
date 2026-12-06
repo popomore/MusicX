@@ -82,7 +82,21 @@ fn server() -> (String, Arc<Mutex<ServerState>>, Arc<AtomicBool>) {
             let path = request.split_whitespace().nth(1).unwrap();
             let mut state = shared.lock().unwrap();
             state.requests.push(path.into());
-            let (status, body, hook) = if path.starts_with("/repos/example/") {
+            let (status, body, hook) = if let Some((repo, _)) = path.split_once("/zipball/") {
+                let id = repo.rsplit('/').next().unwrap();
+                let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+                let options = zip::write::SimpleFileOptions::default();
+                zip.start_file("plugin.json", options).unwrap();
+                zip.write_all(manifest(id, "1.0.0").to_string().as_bytes())
+                    .unwrap();
+                zip.start_file("index.js", options).unwrap();
+                zip.write_all(SCRIPT.as_bytes()).unwrap();
+                (
+                    "200 OK",
+                    zip.finish().unwrap().into_inner(),
+                    state.on_download.take(),
+                )
+            } else if path.starts_with("/repos/example/") {
                 let id = path.split('/').nth(3).unwrap();
                 if id == "bad" && state.fail_bad {
                     ("503 Unavailable", Vec::new(), None)
@@ -198,6 +212,18 @@ fn updates_child() {
     mygo::install_repository(&fixture(&root, "untracked-local", "1.0.0"), false, None).unwrap();
     let untracked_dir = mygo::plugin_root().unwrap().join("untracked-local");
     fs::remove_file(untracked_dir.join(crate::installation::FILE)).unwrap();
+    let modified_legacy = fixture(&root, "modified-legacy", "1.0.0");
+    let mut modified_manifest = manifest("modified-legacy", "1.0.0");
+    modified_manifest["sourceCommit"] = json!("a".repeat(40));
+    fs::write(
+        modified_legacy.join("plugin.json"),
+        modified_manifest.to_string(),
+    )
+    .unwrap();
+    mygo::install_repository(&modified_legacy, false, None).unwrap();
+    let modified_dir = mygo::plugin_root().unwrap().join("modified-legacy");
+    fs::remove_file(modified_dir.join(crate::installation::FILE)).unwrap();
+    fs::write(modified_dir.join("index.js"), format!("{SCRIPT}\n")).unwrap();
     // A script edited before the scan must not cause a repository request.
     mygo::install_repository(&fixture(&root, "edited", "1.0.0"), false, None).unwrap();
     let edited_dir = mygo::plugin_root().unwrap().join("edited");
@@ -236,6 +262,17 @@ fn updates_child() {
     let settings_before = fs::read(good_dir.join("settings.json")).unwrap();
     let account_path = storage::state_dir().unwrap().join("mygo-good-storage.json");
     let account_before = fs::read(&account_path).unwrap();
+    mygo::invoke("legacy", "seed", json!({})).unwrap();
+    music_sources::configure(
+        "mygo:legacy",
+        [("apiToken".into(), "legacy-value".into())].into(),
+    )
+    .unwrap();
+    let legacy_settings = fs::read(legacy_dir.join("settings.json")).unwrap();
+    let legacy_account = storage::state_dir()
+        .unwrap()
+        .join("mygo-legacy-storage.json");
+    let legacy_account_before = fs::read(&legacy_account).unwrap();
     let (api, server, stop) = server();
     let now = 1_700_000_000;
 
@@ -250,8 +287,14 @@ fn updates_child() {
     set_enabled(true).unwrap();
     run_due(now, &api).unwrap();
     assert_eq!(mygo::manifest(&good_dir).unwrap().version, "2.0.0");
-    assert_eq!(mygo::manifest(&legacy_dir).unwrap().version, "1.0.0");
     assert_eq!(mygo::manifest(&untracked_dir).unwrap().version, "1.0.0");
+    assert!(!modified_dir.join(crate::installation::FILE).exists());
+    assert_eq!(mygo::manifest(&modified_dir).unwrap().version, "1.0.0");
+    assert_eq!(
+        fs::read(legacy_dir.join("settings.json")).unwrap(),
+        legacy_settings
+    );
+    assert_eq!(fs::read(legacy_account).unwrap(), legacy_account_before);
     assert_eq!(
         fs::read_to_string(edited_dir.join("index.js")).unwrap(),
         initial_edit
@@ -262,13 +305,16 @@ fn updates_child() {
             .unwrap()
             .requests
             .iter()
-            .any(|path| path.contains("legacy")
-                || path.contains("untracked-local")
-                || path.contains("edited"))
+            .any(|path| path.contains("untracked-local") || path.contains("edited"))
     );
-    // An explicit repository update creates a trusted baseline for old installs.
-    mygo::install_repository(&legacy, true, None).unwrap();
-    run_due(now + 1, &api).unwrap();
+    assert!(
+        server
+            .lock()
+            .unwrap()
+            .requests
+            .iter()
+            .any(|path| path == &format!("/repos/example/legacy/zipball/{}", "a".repeat(40)))
+    );
     let upgraded = mygo::manifest(&legacy_dir).unwrap();
     assert_eq!(upgraded.version, "2.0.0");
     assert_eq!(upgraded.metadata["sourceVersion"], "v2.0.0");
@@ -298,8 +344,10 @@ fn updates_child() {
         mygo::invoke("good", "configured", json!({})).unwrap(),
         "fixture-token"
     );
-    assert_eq!(load().unwrap().checks.len(), 3);
+    assert!(!load().unwrap().checks["legacy"].failed);
+    assert!(load().unwrap().checks["modified-legacy"].failed);
     mygo::uninstall("legacy").unwrap();
+    mygo::uninstall("modified-legacy").unwrap();
     let count = server.lock().unwrap().requests.len();
     run_due(now + 60, &api).unwrap();
     run_due(now + RETRY_INTERVAL - 1, &api).unwrap();
