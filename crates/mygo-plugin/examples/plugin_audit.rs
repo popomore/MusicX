@@ -21,6 +21,9 @@ fn execute(args: &[String]) -> anyhow::Result<Value> {
             "mygo:{}",
             args[1]
         ))?)?),
+        Some("enroll-legacy") => Ok(json!({
+            "enrolled": musicx_mygo_plugin::plugin_updates::enroll_legacy(&args[1])?
+        })),
         Some("action") => music_sources::execute(serde_json::from_str(&args[1])?),
         Some("search") => mygo::search_kind(
             &args[1],
@@ -96,7 +99,7 @@ fn execute(args: &[String]) -> anyhow::Result<Value> {
             )
         }
         _ => anyhow::bail!(
-            "Expected install-local/install-repo/describe/action/search/invoke/resolve"
+            "Expected install-local/install-repo/describe/enroll-legacy/action/search/invoke/resolve"
         ),
     }
 }

@@ -1,5 +1,5 @@
 //! The persistent host updates repository installs independently of the player UI.
-use crate::{music_sources, mygo, repository};
+use crate::{installation::Snapshot, legacy_installation, music_sources, mygo, repository};
 use anyhow::{Result, ensure};
 use musicx_core::protocol::tr;
 use musicx_core::{protocol::PluginUpdateSettings, storage};
@@ -42,6 +42,47 @@ struct Check {
     version: String,
     at: u64,
     failed: bool,
+}
+
+enum Candidate {
+    Recorded(Snapshot),
+    Legacy(legacy_installation::Enrollment),
+}
+
+impl Candidate {
+    fn detect(dir: &std::path::Path, id: &str) -> Result<Option<Self>> {
+        if crate::installation::lacks_record(dir) {
+            return Ok(legacy_installation::candidate(dir, id)?.map(Self::Legacy));
+        }
+        Ok(Some(Self::Recorded(Snapshot::capture(dir)?)))
+    }
+
+    fn revision(&self, id: &str) -> Option<(String, String)> {
+        match self {
+            Self::Legacy(legacy) => Some((legacy.repository.clone(), legacy.commit.clone())),
+            Self::Recorded(snapshot) => {
+                let manifest: mygo::Manifest = serde_json::from_slice(&snapshot.manifest).ok()?;
+                if manifest.id != id {
+                    return None;
+                }
+                Some((
+                    repository::parse_repository(manifest.repository.as_deref()?).ok()?,
+                    music_sources::repository_version(&manifest)?.into(),
+                ))
+            }
+        }
+    }
+
+    fn update(self, id: &str, dir: &std::path::Path, api: &str) -> Result<String> {
+        let snapshot = match self {
+            Self::Recorded(snapshot) => snapshot,
+            Self::Legacy(legacy) => {
+                legacy.enroll(dir, api)?;
+                Snapshot::capture(dir)?
+            }
+        };
+        music_sources::auto_update(id, api, &snapshot)
+    }
 }
 
 fn lock() -> Result<MutexGuard<'static, ()>> {
@@ -92,6 +133,18 @@ pub fn set_enabled(enabled: bool) -> Result<PluginUpdateSettings> {
         &serde_json::to_vec(&enabled)?,
     )?;
     Ok(PluginUpdateSettings { enabled })
+}
+
+pub fn enroll_legacy(id: &str) -> Result<bool> {
+    if !mygo::valid_id(id) {
+        return Ok(false);
+    }
+    let dir = mygo::plugin_root()?.join(id);
+    let Some(enrollment) = legacy_installation::candidate(&dir, id)? else {
+        return Ok(false);
+    };
+    enrollment.enroll(&dir, repository::API)?;
+    Ok(true)
 }
 
 // Held only during the final local install, so disabling also cancels downloads
@@ -159,33 +212,20 @@ fn run_due(now: u64, api: &str) -> Result<()> {
         if !item.file_type()?.is_dir() || !mygo::valid_id(&id) || music_sources::auth_active(&id) {
             continue;
         }
-        // A single damaged or locally installed source must not block the others.
-        let Ok(expected) = crate::installation::Snapshot::capture(&item.path()) else {
+        let dir = item.path();
+        let Ok(Some(candidate)) = Candidate::detect(&dir, &id) else {
             continue;
         };
-        let Ok(manifest) = serde_json::from_slice::<mygo::Manifest>(&expected.manifest) else {
+        let Some((repository, version)) = candidate.revision(&id) else {
             continue;
         };
-        let Some(version) = music_sources::repository_version(&manifest) else {
-            continue;
-        };
-        let Some(repository) = manifest
-            .repository
-            .as_deref()
-            .and_then(|repo| repository::parse_repository(repo).ok())
-        else {
-            continue;
-        };
-        if manifest.id != id {
-            continue;
-        }
         {
             let _guard = lock()?;
             let mut state = load()?;
             if !state.enabled {
                 break;
             }
-            if !due(state.checks.get(&id), &repository, version, now) {
+            if !due(state.checks.get(&id), &repository, &version, now) {
                 continue;
             }
             // Persist before network I/O so restarting cannot bypass retry limits.
@@ -193,14 +233,14 @@ fn run_due(now: u64, api: &str) -> Result<()> {
                 id.clone(),
                 Check {
                     repository: repository.clone(),
-                    version: version.into(),
+                    version,
                     at: now,
                     failed: true,
                 },
             );
             save(&state)?;
         }
-        let result = music_sources::auto_update(&id, api, &expected);
+        let result = candidate.update(&id, &dir, api);
         let _guard = lock()?;
         let mut state = load()?;
         if let Some(check) = state.checks.get_mut(&id) {

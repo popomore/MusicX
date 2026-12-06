@@ -144,11 +144,17 @@ fn source_files(repo: &str, commit: &str, raw: &str) -> Result<Unpacked> {
 }
 
 pub(crate) fn pinned(repo: &str, commit: &str) -> Result<Package> {
+    pinned_from(repo, commit, API)
+}
+
+pub(crate) fn pinned_from(repo: &str, commit: &str, api: &str) -> Result<Package> {
     ensure!(
-        commit.len() == 40 && commit.bytes().all(|c| c.is_ascii_hexdigit()),
+        crate::source_catalog::valid_repository(repo)
+            && commit.len() == 40
+            && commit.bytes().all(|c| c.is_ascii_hexdigit()),
         tr!("Invalid source version")
     );
-    let bytes = crate::http::fetch(&format!("{API}/repos/{repo}/zipball/{commit}"), MAX_ARCHIVE)?;
+    let bytes = crate::http::fetch(&format!("{api}/repos/{repo}/zipball/{commit}"), MAX_ARCHIVE)?;
     let (manifest, script, locales) = unpack(bytes.clone())?;
     let assets = unpack_assets(bytes, &manifest)?;
     Ok(Package {

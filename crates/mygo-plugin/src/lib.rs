@@ -7,6 +7,7 @@ mod discovery;
 mod ffmpeg;
 mod http;
 mod installation;
+mod legacy_installation;
 mod localization;
 pub mod music_sources;
 pub mod mygo;

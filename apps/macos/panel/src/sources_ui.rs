@@ -1024,7 +1024,7 @@ fn source_settings(this: Sources, importing: bool) -> impl IntoElement {
                         },
                     ))
                     .child(caption(
-                        tr!("Update repository plugins daily and keep accounts and settings. Update older plugins manually once first."),
+                        tr!("Check plugins at startup, then daily. Verified older plugins are enrolled without changing accounts or settings."),
                     ))
             },
         ))
