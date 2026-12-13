@@ -1,17 +1,17 @@
-name: Site
+name: "Release: site"
 
 on:
   pull_request:
     branches: [main]
     paths:
       - 'site/**'
-      - '.github/workflows/site.yml'
+      - '.github/workflows/release-site.yml'
   push:
     branches: [main]
     tags: ['site-v*']
     paths:
       - 'site/**'
-      - '.github/workflows/site.yml'
+      - '.github/workflows/release-site.yml'
   workflow_dispatch:
     inputs:
       tag:
@@ -79,6 +79,21 @@ jobs:
       run:
         working-directory: site
     steps:
+      - name: Check deployment credentials before installing dependencies
+        working-directory: .
+        env:
+          TARGET_ENVIRONMENT: ${{ needs.check.outputs.target_environment }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]] || missing+=(CLOUDFLARE_API_TOKEN)
+          [[ -n "$CLOUDFLARE_ACCOUNT_ID" ]] || missing+=(CLOUDFLARE_ACCOUNT_ID)
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing environment secrets for $TARGET_ENVIRONMENT: ${missing[*]}"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
