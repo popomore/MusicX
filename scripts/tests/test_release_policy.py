@@ -106,6 +106,18 @@ class MainPreviewTests(unittest.TestCase):
             if job == 'publish':
                 self.assertIn("needs.build.result == 'success'", condition)
 
+    def test_retries_retain_the_decision_even_when_no_release_is_due(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/release-macos.yml').read_text()
+        plan = workflow.split('\n  plan:', 1)[1].split('\n  build:', 1)[0]
+        upload = plan.split('name: release-plan', 1)[0].rsplit('      - if: ', 1)[1]
+        self.assertEqual(upload.splitlines()[0], "steps.saved.outputs.exists != 'true'")
+        self.assertIn('uses: actions/upload-artifact@', upload)
+        self.assertIn('path: target/release-plan/plan.json', plan)
+        self.assertIn('artifact-ids: ${{ steps.saved.outputs.id }}', plan)
+        for job in ('build', 'publish', 'testflight'):
+            condition = workflow.split(f'\n  {job}:', 1)[1].split('    if: ', 1)[1].splitlines()[0]
+            self.assertIn("needs.plan.outputs.release == 'true'", condition)
+
     def test_main_provenance_rejects_mismatched_sha_run_and_branch(self):
         root = Path(__file__).resolve().parents[2]
         release = (root / '.github/workflows/release-macos.yml').read_text()
