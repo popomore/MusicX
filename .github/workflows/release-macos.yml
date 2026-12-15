@@ -104,7 +104,7 @@ jobs:
 
   build:
     needs: plan
-    if: needs.plan.outputs.release == 'true'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: macos-15
     timeout-minutes: 60
     environment: ${{ needs.plan.outputs.branch == 'main' && 'macos-preview' || 'macos-stable' }}
@@ -269,6 +269,7 @@ jobs:
 
   publish:
     needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

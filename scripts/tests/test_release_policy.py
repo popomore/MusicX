@@ -98,6 +98,13 @@ class MainPreviewTests(unittest.TestCase):
         self.assertIn("needs.main-ci.result == 'success'", gate)
         self.assertIn("github.ref != 'refs/heads/main'", gate)
         self.assertNotIn('secrets:', gate)
+        for job in ('build', 'publish'):
+            condition = release.split(f'\n  {job}:', 1)[1].split('    if: ', 1)[1].splitlines()[0]
+            self.assertIn('!cancelled()', condition)
+            self.assertIn("needs.plan.result == 'success'", condition)
+            self.assertIn("needs.plan.outputs.release == 'true'", condition)
+            if job == 'publish':
+                self.assertIn("needs.build.result == 'success'", condition)
 
     def test_main_provenance_rejects_mismatched_sha_run_and_branch(self):
         root = Path(__file__).resolve().parents[2]
