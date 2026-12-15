@@ -4,7 +4,7 @@
   "ignore": ["site/**", ".github/workflows/release-site.yml", "docs/**/*.md", "README.md"],
   "shared": [".github/workflows/ci-macos.yml", "scripts/**"],
   "targets": {
-    "release-tests": ["apps/ios/package.py", "package.json", "package-lock.json", "release.config.mjs"],
+    "release-tests": [".github/workflows/release-macos.yml", ".github/workflows/release-queue-macos.yml", "apps/ios/package.py", "package.json", "package-lock.json", "release.config.mjs"],
     "macos": ["apps/**", "assets/**", "crates/**", "vendor/**", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "run"]
   }
 }
