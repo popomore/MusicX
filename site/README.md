@@ -41,7 +41,7 @@ release and installer before changing the URL and version together.
 
 ## CI and release
 
-`.github/workflows/site.yml` runs the same checks for site PRs and pushes.
+`.github/workflows/release-site.yml` runs the same checks for site PRs and pushes.
 PR checks have read-only permissions and no deployment secrets.
 
 - A site change pushed to `main` deploys the checked build to the existing
@@ -63,3 +63,8 @@ The `test` and `production` GitHub Environments need `CLOUDFLARE_API_TOKEN` and
 already named in `wrangler.jsonc`; do not copy credentials into the repository.
 See [Cloudflare's CI authentication guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
 Credential availability and live deployment are separate acceptance steps.
+
+The deploy job checks that both environment secrets are present before checkout
+or installation. This does not test token permissions. If a run fails, check
+the named environment and verify that its deployment branch or tag policy
+allows the intended ref. Never move a production tag to retry a deployment.

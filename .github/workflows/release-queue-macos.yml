@@ -4,7 +4,7 @@ on:
   workflow_run:
     workflows: [macOS CI]
     types: [completed]
-    branches: [main, release, '[0-9]*.x']
+    branches: [release, '[0-9]*.x']
 
 permissions: {}
 

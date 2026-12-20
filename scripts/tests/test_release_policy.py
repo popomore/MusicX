@@ -1,4 +1,7 @@
 import copy
+import os
+import subprocess
+import tempfile
 import importlib.util
 from pathlib import Path
 import unittest
@@ -76,3 +79,57 @@ class ReleaseSourceTests(unittest.TestCase):
                     'https://api.appstoreconnect.apple.com@evil.example/v1/builds'):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 TESTFLIGHT.api_path(url)
+
+
+class MainPreviewTests(unittest.TestCase):
+    def test_main_publication_requires_a_successful_same_run_ci(self):
+        workflows = Path(__file__).resolve().parents[2] / '.github/workflows'
+        release = (workflows / 'release-macos.yml').read_text()
+        ci = (workflows / 'ci-macos.yml').read_text()
+        queue = (workflows / 'release-queue-macos.yml').read_text()
+        self.assertIn('  push:\n    branches: [main]', release)
+        self.assertIn('  workflow_call:', ci)
+        self.assertNotIn('  push:\n    branches: [main', ci)
+        self.assertNotIn('branches: [main', queue)
+        gate = release.split('  main-ci:', 1)[1].split('    runs-on:', 1)[0]
+        self.assertIn('contents: read', gate)
+        self.assertIn('uses: ./.github/workflows/ci-macos.yml', gate)
+        self.assertIn('needs: main-ci', gate)
+        self.assertIn("needs.main-ci.result == 'success'", gate)
+        self.assertIn("github.ref != 'refs/heads/main'", gate)
+        self.assertNotIn('secrets:', gate)
+        for job in ('build', 'publish'):
+            condition = release.split(f'\n  {job}:', 1)[1].split('    if: ', 1)[1].splitlines()[0]
+            self.assertIn('!cancelled()', condition)
+            self.assertIn("needs.plan.result == 'success'", condition)
+            self.assertIn("needs.plan.outputs.release == 'true'", condition)
+            if job == 'publish':
+                self.assertIn("needs.build.result == 'success'", condition)
+
+    def test_retries_retain_the_decision_even_when_no_release_is_due(self):
+        workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/release-macos.yml').read_text()
+        plan = workflow.split('\n  plan:', 1)[1].split('\n  build:', 1)[0]
+        upload = plan.split('name: release-plan', 1)[0].rsplit('      - if: ', 1)[1]
+        self.assertEqual(upload.splitlines()[0], "steps.saved.outputs.exists != 'true'")
+        self.assertIn('uses: actions/upload-artifact@', upload)
+        self.assertIn('path: target/release-plan/plan.json', plan)
+        self.assertIn('artifact-ids: ${{ steps.saved.outputs.id }}', plan)
+        for job in ('build', 'publish', 'testflight'):
+            condition = workflow.split(f'\n  {job}:', 1)[1].split('    if: ', 1)[1].splitlines()[0]
+            self.assertIn("needs.plan.outputs.release == 'true'", condition)
+
+    def test_main_provenance_rejects_mismatched_sha_run_and_branch(self):
+        root = Path(__file__).resolve().parents[2]
+        release = (root / '.github/workflows/release-macos.yml').read_text()
+        check = release.split('id: source', 1)[1].split('run: |', 1)[1].split('\n      - ', 1)[0]
+        sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
+        for patch in ({}, {'GITHUB_SHA': '0' * 40}, {'CI_RUN_ID': '2'}, {'GITHUB_REF': 'refs/heads/release'}):
+            with self.subTest(patch=patch), tempfile.TemporaryDirectory() as folder:
+                output = Path(folder) / 'result'
+                env = dict(os.environ, GITHUB_EVENT_NAME='push', GITHUB_RUN_ID='1', CI_RUN_ID='1',
+                           GITHUB_REF='refs/heads/main', GITHUB_SHA=sha, GITHUB_OUTPUT=str(output))
+                result = subprocess.run(['bash', '-eu', '-c', check], cwd=root, env={**env, **patch})
+                self.assertEqual(result.returncode == 0, not patch)
+                self.assertEqual(output.exists(), not patch)
+                if not patch:
+                    self.assertEqual(output.read_text(), f'branch=main\nsource-sha={sha}\n')

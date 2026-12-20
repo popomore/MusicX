@@ -2,6 +2,8 @@ name: Release macOS
 
 # Keep this workflow's identity: its run number allocates every channel's build number.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ci_run_id:
@@ -22,10 +24,21 @@ env:
   MACOSX_DEPLOYMENT_TARGET: '14.0'
   DMG: target/distribution/MusicX-macos-arm64.dmg
   RELEASE_PLAN: target/release-plan/plan.json
-  CI_RUN_ID: ${{ inputs.ci_run_id }}
+  CI_RUN_ID: ${{ github.event_name == 'push' && github.run_id || inputs.ci_run_id }}
 
 jobs:
+  main-ci:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-macos.yml
+
   plan:
+    needs: main-ci
+    if: >-
+      !cancelled() &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.main-ci.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && needs.main-ci.result == 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -46,7 +59,15 @@ jobs:
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release-source.py "$CI_RUN_ID"
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$CI_RUN_ID" = "$GITHUB_RUN_ID"
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            printf 'branch=main\nsource-sha=%s\n' "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/release-source.py "$CI_RUN_ID"
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.source.outputs.source-sha }}
@@ -73,7 +94,8 @@ jobs:
           SOURCE_SHA: ${{ steps.source.outputs.source-sha }}
           RELEASE_BRANCH: ${{ steps.source.outputs.branch }}
         run: node scripts/semantic-release/run.mjs plan
-      - if: steps.plan.outputs.release == 'true' && steps.saved.outputs.exists != 'true'
+      # Preserve no-release decisions too, so retries never recalculate a retained plan.
+      - if: steps.saved.outputs.exists != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-plan
@@ -83,7 +105,7 @@ jobs:
 
   build:
     needs: plan
-    if: needs.plan.outputs.release == 'true'
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: macos-15
     timeout-minutes: 60
     environment: ${{ needs.plan.outputs.branch == 'main' && 'macos-preview' || 'macos-stable' }}
@@ -248,6 +270,7 @@ jobs:
 
   publish:
     needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.plan.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

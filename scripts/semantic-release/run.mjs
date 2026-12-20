@@ -17,8 +17,8 @@ const expected = { branch: env.RELEASE_BRANCH, sourceSha: env.SOURCE_SHA,
 if (git('rev-parse', 'HEAD') !== expected.sourceSha) throw new Error('Checkout is not the tested source');
 const repositoryUrl = `https://github.com/${env.GITHUB_REPOSITORY}.git`;
 const options = { ...config, repositoryUrl, dryRun: mode === 'plan', ci: true };
-// workflow_dispatch has the tested branch ref. Never infer a branch from PR metadata.
-if (env.GITHUB_REF !== `refs/heads/${expected.branch}`) throw new Error('Wrong dispatch branch');
+// Main runs its CI directly. Stable and maintenance dispatches carry the tested branch ref.
+if (env.GITHUB_REF !== `refs/heads/${expected.branch}`) throw new Error('Wrong tested branch');
 
 function remoteTag(tag) {
   const output = git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`);

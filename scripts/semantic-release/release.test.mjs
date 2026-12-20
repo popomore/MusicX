@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -102,7 +102,7 @@ test('plan provenance, new preview tags and stable routes are strict', () => {
     release: true, version: '1.1.0-preview.1', tag: 'v1.1.0-preview.1', shortVersion: '1.1.0',
     bundleVersion: '1000007', notes: 'Notes', ...route('main') };
   assert.equal(validatePlan(plan), plan);
-  for (const change of [{ tag: 'v1.1.0' }, { version: '1.1.0-preview.0' }, { bundleVersion: '7' },
+  for (const change of [{ release: 'false' }, { release: undefined }, { tag: 'v1.1.0' }, { version: '1.1.0-preview.0' }, { bundleVersion: '7' },
     { sourceSha: 'bad' }, { makeLatest: true }, { feedTag: 'update-feed-1.x' }]) {
     assert.throws(() => validatePlan({ ...plan, ...change }));
   }
@@ -121,4 +121,24 @@ test('new preview plans require Apple signing while historical plans retain thei
   assert.equal(signingMode(validatePlan(legacy)), 'ad-hoc');
   assert.throws(() => validatePlan({ ...plan, signingMode: 'ad-hoc' }));
   assert.throws(() => validatePlan({ ...plan, signingMode: 'invalid' }));
+});
+
+test('a restored no-release decision skips planning and cannot be reused by another run', t => {
+  const { cwd, git, commit } = fixture(t);
+  commit('docs: clarify update checks');
+  const sourceSha = git('rev-parse', 'HEAD');
+  const file = resolve(cwd, 'plan.json');
+  const original = JSON.stringify({ schema: 1, branch: 'main', sourceSha, runId: '42', ciRunId: '42', runNumber: '7', release: false });
+  writeFileSync(file, original);
+  // No remote exists on the retry. Re-entering planning would fail the branch-tip check.
+  git('remote', 'remove', 'origin');
+  const run = id => execFileSync(process.execPath, [resolve(root, 'scripts/semantic-release/run.mjs'), 'plan'], {
+    cwd, stdio: 'pipe', env: { PATH: process.env.PATH, RELEASE_BRANCH: 'main', SOURCE_SHA: sourceSha,
+      GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: id, CI_RUN_ID: '42', GITHUB_RUN_NUMBER: '7',
+      GITHUB_OUTPUT: resolve(cwd, 'outputs'), RELEASE_PLAN: file }
+  });
+  run('42');
+  assert.throws(() => run('43'), /Release plan mismatch: runId/);
+  assert.equal(readFileSync(file, 'utf8'), original);
+  assert.equal(readFileSync(resolve(cwd, 'outputs'), 'utf8'), 'release=false\n');
 });

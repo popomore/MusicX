@@ -29,7 +29,7 @@ export function route(branch) {
 
 export function validatePlan(plan, expected = {}) {
   const routing = route(plan.branch);
-  if (plan.schema !== 1 || !/^[0-9a-f]{40}$/.test(plan.sourceSha)
+  if (plan.schema !== 1 || typeof plan.release !== 'boolean' || !/^[0-9a-f]{40}$/.test(plan.sourceSha)
       || !/^[1-9]\d*$/.test(String(plan.runId)) || !/^[1-9]\d*$/.test(String(plan.ciRunId))
       || !/^[1-9]\d{0,8}$/.test(String(plan.runNumber))) throw new Error('Invalid release plan provenance');
   for (const [key, value] of Object.entries(expected)) {
