@@ -14,6 +14,6 @@
     "@semantic-release/commit-analyzer": "13.0.1",
     "@semantic-release/release-notes-generator": "14.1.1",
     "conventional-changelog-conventionalcommits": "9.3.1",
-    "@popomore/github-actions": "https://github.com/popomore/github-actions/archive/fb3edfbb936fe942fddbbd7fa3b320f9a4a3eed1.tar.gz"
+    "@popomore/github-actions": "https://github.com/popomore/github-actions/archive/4305c22a84f26869061caa2e6284396e4cba4ca5.tar.gz"
   }
 }

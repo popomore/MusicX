@@ -1,4 +1,4 @@
-name: macOS CI
+name: "CI: macOS"
 
 on:
   pull_request:
@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: github.event_name == 'pull_request'
-        uses: popomore/github-actions/change-scope@c6942038f091cae8b32046b46130a498787cfb7f # PR #5
+        uses: popomore/github-actions/change-scope@4305c22a84f26869061caa2e6284396e4cba4ca5 # github-actions PR #23
         id: scope
         with:
           ci-config: .github/change-scope.json

@@ -1,4 +1,4 @@
-name: Release macOS
+name: "Release: macOS"
 
 # Keep this workflow's identity: its run number allocates every channel's build number.
 on:
