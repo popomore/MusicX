@@ -1,4 +1,4 @@
-name: Commit Policy
+name: "CI: Commit policy"
 
 on:
   pull_request:
