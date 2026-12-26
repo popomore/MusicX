@@ -1,0 +1,47 @@
+name: "Release: tags"
+on:
+  push:
+    branches: [main, release]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-tags-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  scope:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      release: ${{ steps.scope.outputs.release }}
+      exclude-units: ${{ steps.scope.outputs.exclude-units }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        uses: popomore/github-actions/change-scope@4ed0c8c92780e2b5d2a527e45677ee242aadd4dd # github-actions PR #24
+        with:
+          manifest-directory: .release/units
+
+  tags:
+    needs: scope
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'push' ||
+        (needs.scope.result == 'success' && needs.scope.outputs.release != '' &&
+          needs.scope.outputs.release != '[]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: popomore/github-actions/release@4ed0c8c92780e2b5d2a527e45677ee242aadd4dd # github-actions PR #24
+        with:
+          manifest-directory: .release/units
+          exclude-units: ${{ needs.scope.outputs.exclude-units || '[]' }}
+          dry-run: ${{ github.event_name != 'push' && 'true' || 'false' }}
+          tag-token: ${{ github.event_name == 'push' && secrets.RELEASE_TAG_TOKEN || '' }}
