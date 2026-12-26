@@ -1,7 +1,9 @@
 name: "Release: tags"
+# Standard single-unit semantic-release tag planner for stable promotion on `release`.
+# Preview tags on `main` remain owned by `release-macos.yml` to preserve its run_number build counter.
 on:
   push:
-    branches: [main, release]
+    branches: [release]
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +41,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: popomore/github-actions/release@4ed0c8c92780e2b5d2a527e45677ee242aadd4dd # github-actions PR #24
+      - name: Guard manual dispatch branch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/release'
+        run: |
+          echo "::notice::release-tags.yml only plans stable tags on the release branch; main preview tags remain owned by release-macos.yml."
+          exit 0
+      - if: github.event_name == 'push' || github.ref == 'refs/heads/release'
+        uses: popomore/github-actions/release@4ed0c8c92780e2b5d2a527e45677ee242aadd4dd # github-actions PR #24
         with:
           manifest-directory: .release/units
           exclude-units: ${{ needs.scope.outputs.exclude-units || '[]' }}
