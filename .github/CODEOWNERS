@@ -1,5 +1,6 @@
 # Release code can access signing credentials after merge. Review these together.
 /.github/ @popomore
+/.release/ @popomore
 /AGENTS.md @popomore
 /release.config.mjs @popomore
 /package.json @popomore

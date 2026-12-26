@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "unit": "musicx",
+  "type": "assets",
+  "branch": "main",
+  "tag_prefix": "v",
+  "base_version": "1.1.0",
+  "versioning": "semantic-release",
+  "flow": "channels",
+  "prerelease": "preview",
+  "auto_on_main": false,
+  "promote_to_release": "manual",
+  "auto_on_release": false,
+  "paths": [
+    "apps/**",
+    "crates/**",
+    "scripts/**",
+    "Cargo.toml",
+    "Cargo.lock",
+    ".github/workflows/release-macos.yml"
+  ],
+  "ignore": [
+    "**/*.md",
+    "docs/**",
+    "site/**"
+  ],
+  "delivery": {
+    "preview": {},
+    "stable": {}
+  }
+}
