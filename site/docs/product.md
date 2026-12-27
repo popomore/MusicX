@@ -1,6 +1,6 @@
 # MusicX website facts
 
-English lives at `/`; Simplified Chinese lives at `/zh/`. The site introduces the native application.
+English lives at `/`; Simplified Chinese lives at `/zh`. The site introduces the native application.
 
 ## MusicX facts and sources
 [README](../../README.md), [product overview](../../docs/PRODUCT.md), [design guide](../../docs/DESIGN.md).

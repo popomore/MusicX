@@ -1,7 +1,7 @@
 # MusicX website
 
 Static bilingual Astro site for https://musicx.chuo.me. English is at `/`;
-Simplified Chinese is at `/zh/`. This directory owns its source, templates,
+Simplified Chinese is at `/zh`. This directory owns its source, templates,
 screenshots, tests, npm lockfile and tooling.
 
 ## Development

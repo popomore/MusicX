@@ -25,7 +25,7 @@ const sourceExamples = [
     <a class="mx-brand" href={a.home} aria-label={`MusicX ${messages.accessibility.home}`}><img src="/icon.png" alt="" width="44" height="44" /><span>MusicX</span></a>
     <nav aria-label={messages.accessibility.mainNavigation}>
       <a href="#features">{words.player}</a><a href="#agent">{words.agent}</a><a href="#sources">{words.plugins}</a>
-      <a class="mx-language" href={zh ? '/' : '/zh/'} lang={zh ? 'en' : 'zh-CN'} aria-label={messages.accessibility.languageLabel}>{messages.accessibility.languageName}</a>
+      <a class="mx-language" href={zh ? '/' : '/zh'} lang={zh ? 'en' : 'zh-CN'} aria-label={messages.accessibility.languageLabel}>{messages.accessibility.languageName}</a>
     </nav>
   </header>
   <main id="main" tabindex="-1">
@@ -80,5 +80,5 @@ const sourceExamples = [
       <div class="mx-release"><p>{a.availability}</p>{product.release && <><a href={product.release.url}>{product.release.tag}</a><a href={`${product.repository}/releases`}>{a.releases} ↗</a></>}</div>
     </div></section>
   </main>
-  <footer class="mx-footer mx-container"><p>{words.footer}</p><nav aria-label={messages.accessibility.footerLinks}><a href={`${product.repository}/blob/main/LICENSE`}>{a.license}</a><a href={locale === 'zh' ? 'https://chuo.me/zh/' : 'https://chuo.me/'}>chuo.me ↗</a><a href="#top">{a.back} ↑</a></nav></footer>
+  <footer class="mx-footer mx-container"><p>{words.footer}</p><nav aria-label={messages.accessibility.footerLinks}><a href={`${product.repository}/blob/main/LICENSE`}>{a.license}</a><a href={locale === 'zh' ? 'https://chuo.me/zh' : 'https://chuo.me/'}>chuo.me ↗</a><a href="#top">{a.back} ↑</a></nav></footer>
 </ProductSite>

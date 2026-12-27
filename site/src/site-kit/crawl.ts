@@ -1,8 +1,8 @@
 export function sitemap(site: URL): Response {
-  const paths = ["/", "/zh/"];
+  const paths = ["/", "/zh"];
   const alternates = [
     ["en", "/"],
-    ["zh-CN", "/zh/"],
+    ["zh-CN", "/zh"],
     ["x-default", "/"],
   ] as const;
   const links = alternates
