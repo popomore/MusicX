@@ -6,7 +6,7 @@ export function productActions(product: Product, locale: Locale) {
   const ui = messages[locale].actions;
   return {
     ...ui,
-    home: chinese ? "/zh/" : "/",
+    home: chinese ? "/zh" : "/",
     primaryHref: product.release?.download ?? product.repository,
     primaryLabel: product.release ? ui.get : ui.source,
     secondaryHref: product.release ? product.repository : `${product.repository}/releases`,

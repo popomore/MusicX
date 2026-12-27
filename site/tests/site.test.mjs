@@ -16,10 +16,12 @@ const attributes = (text) =>
 const tags = (html, name) =>
   [...html.matchAll(new RegExp(`<${name}\\b([^>]*)>`, "g"))].map(([, text]) => attributes(text));
 
-for (const [locale, file, path, language] of [
+const pages = [
   ["en", "index.html", "/", "en"],
-  ["zh", "zh/index.html", "/zh/", "zh-CN"],
-]) {
+  ["zh", "zh/index.html", "/zh", "zh-CN"],
+];
+
+for (const [locale, file, path, language] of pages) {
   const html = await read(file);
   const links = tags(html, "link");
   const meta = (name) =>
@@ -40,7 +42,7 @@ for (const [locale, file, path, language] of [
       alternatives.map(({ hreflang, href }) => [hreflang, href]),
       [
         ["en", origin + "/"],
-        ["zh-CN", origin + "/zh/"],
+        ["zh-CN", origin + "/zh"],
         ["x-default", origin + "/"],
       ],
     );
@@ -56,7 +58,7 @@ for (const [locale, file, path, language] of [
     );
     assert.ok(anchors.some((item) => item.href === product.repository));
     assert.ok(anchors.some((item) => item.href === product.repository + "/releases"));
-    assert.ok(anchors.some((item) => item.href === (locale === "en" ? "/zh/" : "/")));
+    assert.ok(anchors.some((item) => item.href === (locale === "en" ? "/zh" : "/")));
     if (product.release) {
       assert.ok(anchors.some((item) => item.href === product.release.url));
       assert.match(
@@ -106,11 +108,8 @@ for (const [locale, file, path, language] of [
       if (reference.startsWith("#"))
         assert.ok(ids.includes(reference.slice(1)), `Missing anchor: ${reference}`);
       if (!reference.startsWith("/")) continue;
-      const resource = reference.endsWith("/") ? reference + "index.html" : reference;
-      assert.ok(
-        (await stat(resolve("dist", resource.slice(1)))).isFile(),
-        `Missing resource: ${reference}`,
-      );
+      const resource = pages.find(([, , url]) => url === reference)?.[1] ?? reference.slice(1);
+      assert.ok((await stat(resolve("dist", resource))).isFile(), `Missing resource: ${reference}`);
     }
     for (const image of tags(html, "img")) {
       assert.ok("alt" in image);
@@ -154,9 +153,11 @@ for (const [locale, file, path, language] of [
 
 test("crawl resources include exactly the two localized production pages", async () => {
   const sitemap = await read("sitemap.xml");
+  assert.equal((await read("_redirects")).trim(), "/zh/ /zh 301");
+  assert.ok(!sitemap.includes(origin + "/zh/"));
   assert.deepEqual(
     [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url),
-    [origin + "/", origin + "/zh/"],
+    [origin + "/", origin + "/zh"],
   );
   assert.equal((sitemap.match(/hreflang="zh-CN"/g) ?? []).length, 2);
   assert.match(await read("robots.txt"), /User-agent: \*\s+Allow: \//);
@@ -170,7 +171,7 @@ test("crawl resources include exactly the two localized production pages", async
   assert.ok(
     tags(missing, "meta").some((tag) => tag.name === "robots" && tag.content === "noindex"),
   );
-  assert.ok(tags(missing, "a").some((tag) => tag.href === "/zh/"));
+  assert.ok(tags(missing, "a").some((tag) => tag.href === "/zh"));
 });
 
 test("production owns only its intended domain and test keeps a separate Worker", async () => {
@@ -181,5 +182,8 @@ test("production owns only its intended domain and test keeps a separate Worker"
   assert.notEqual(config.env.test.name, config.env.production.name);
   assert.equal(config.env.test.routes, undefined);
   assert.equal(config.env.production.assets.not_found_handling, "404-page");
+  for (const env of [config, config.env.test, config.env.production]) {
+    assert.equal(env.assets.html_handling, "drop-trailing-slash");
+  }
   assert.equal(config.env.production.workers_dev, false);
 });

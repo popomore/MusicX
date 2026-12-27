@@ -11,7 +11,7 @@ interface Props {
 const { product, locale } = Astro.props;
 const copy = product.copy[locale];
 const isChinese = locale === 'zh';
-const home = isChinese ? '/zh/' : '/';
+const home = isChinese ? '/zh' : '/';
 const origin = Astro.site!;
 const canonical = new URL(home, origin).href;
 const imageUrl = new URL(product.hero.src, origin).href;
@@ -62,7 +62,7 @@ const structuredData = {
     <link rel="apple-touch-icon" href="/icon.png" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={new URL('/', origin).href} />
-    <link rel="alternate" hreflang="zh-CN" href={new URL('/zh/', origin).href} />
+    <link rel="alternate" hreflang="zh-CN" href={new URL('/zh', origin).href} />
     <link rel="alternate" hreflang="x-default" href={new URL('/', origin).href} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={product.name} />
