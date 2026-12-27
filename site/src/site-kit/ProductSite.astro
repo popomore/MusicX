@@ -15,8 +15,7 @@ const home = isChinese ? '/zh/' : '/';
 const origin = Astro.site!;
 const canonical = new URL(home, origin).href;
 const imageUrl = new URL(product.hero.src, origin).href;
-const structuredData = {
-  '@context': 'https://schema.org',
+const application = {
   '@type': 'SoftwareApplication',
   '@id': new URL('/#app', origin).href,
   name: product.name,
@@ -27,6 +26,7 @@ const structuredData = {
   processorRequirements: 'Apple Silicon',
   applicationCategory: product.id === 'musicx' ? 'MultimediaApplication' : 'UtilitiesApplication',
   image: imageUrl,
+  screenshot: imageUrl,
   ...(product.release ? {
     downloadUrl: product.release.download,
     softwareVersion: product.release.tag,
@@ -34,6 +34,18 @@ const structuredData = {
   } : {}),
   license: `${product.repository}/blob/main/LICENSE`,
   sameAs: product.repository,
+};
+const website = {
+  '@type': 'WebSite',
+  '@id': new URL('/#website', origin).href,
+  url: origin.href,
+  name: product.name,
+  inLanguage: ['en', 'zh-CN'],
+  about: { '@id': application['@id'] },
+};
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [website, application],
 };
 ---
 
@@ -43,6 +55,7 @@ const structuredData = {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>{copy.title}</title>
+    <meta name="robots" content="max-image-preview:large" />
     <meta name="description" content={copy.description} />
     <meta name="theme-color" content={product.id === 'musicx' ? '#f8f7f3' : '#f2f4f8'} />
     <link rel="icon" type="image/png" href="/icon.png" />

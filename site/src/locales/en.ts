@@ -2,9 +2,9 @@ import type { ProductCopy } from "../site-kit/types";
 
 export const messages = {
   copy: {
-    title: "MusicX: a menu bar music player for your Mac",
+    title: "MusicX | Mac menu bar music player with MCP controls",
     description:
-      "A macOS menu bar music player with synced lyrics, local playlists, agent controls, and MyGo music-source plugins.",
+      "Play music from the macOS menu bar, follow synced lyrics and build local playlists. Connect a MyGo source plugin and control playback through MCP.",
     eyebrow: "MusicX for macOS",
     headline: ["Music player", "for macOS"],
     intro:
