@@ -124,7 +124,22 @@ for (const [locale, file, path, language] of [
 
   test(`${locale}: structured app data describes the visible product and its release`, () => {
     const raw = html.match(/<script\b[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)?.[1];
-    const data = JSON.parse(raw);
+    const graph = JSON.parse(raw)["@graph"];
+    const website = graph.find((node) => node["@type"] === "WebSite");
+    const data = graph.find((node) => node["@type"] === "SoftwareApplication");
+    assert.equal(website.url, origin + "/");
+    assert.equal(website.name, product.name);
+    assert.deepEqual(website.inLanguage, ["en", "zh-CN"]);
+    assert.equal(website.about["@id"], data["@id"]);
+    assert.equal(data["@id"], origin + "/#app");
+    assert.deepEqual(
+      [data.screenshot].flat(),
+      [product.hero].map(({ src }) => origin + src),
+    );
+    assert.equal(meta("robots"), "max-image-preview:large");
+    assert.equal(data.description, meta("description"));
+    assert.ok(html.includes(`<title>${product.copy[locale].title}</title>`));
+    assert.ok(tags(html, "a").some((link) => link.href === "https://chuo.me" + path));
     assert.equal(data["@type"], "SoftwareApplication");
     assert.equal(data.name, product.name);
     assert.equal(data.url, origin + path);

@@ -2,9 +2,9 @@ import type { ProductCopy } from "../site-kit/types";
 
 export const messages = {
   copy: {
-    title: "MusicX：Mac 菜单栏音乐播放器",
+    title: "MusicX | Mac 菜单栏音乐播放器，支持 MCP 控制",
     description:
-      "macOS 菜单栏音乐播放器，支持同步歌词、本地歌单、智能体控制，以及通过 MyGo 插件接入音乐源。",
+      "用 MusicX 在 macOS 菜单栏播放音乐、查看同步歌词、管理本地歌单。通过 MyGo 插件接入音乐源，还可以让智能体通过 MCP 点歌和调整播放队列。",
     eyebrow: "MusicX for macOS",
     headline: ["Mac 菜单栏", "音乐播放器"],
     intro: "在菜单栏控制播放，用智能体搜索和选歌，通过插件接入不同音乐平台。",
