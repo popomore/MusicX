@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: github.event_name == 'pull_request'
-        uses: popomore/github-actions/change-scope@4305c22a84f26869061caa2e6284396e4cba4ca5 # github-actions PR #23
+        uses: popomore/github-actions/change-scope@d982904d13d55fc3be6da58c160058473c8fa76f # github-actions PR #27
         id: scope
         with:
           ci-config: .github/change-scope.json
