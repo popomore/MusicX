@@ -24,7 +24,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: scope
-        uses: popomore/github-actions/change-scope@d982904d13d55fc3be6da58c160058473c8fa76f # github-actions PR #27
+        uses: popomore/github-actions/change-scope@v1
         with:
           manifest-directory: .release/units
 
@@ -47,7 +47,7 @@ jobs:
           echo "::notice::release-tags.yml only plans stable tags on the release branch; main preview tags remain owned by release-macos.yml."
           exit 0
       - if: github.event_name == 'push' || github.ref == 'refs/heads/release'
-        uses: popomore/github-actions/release@d982904d13d55fc3be6da58c160058473c8fa76f # github-actions PR #27
+        uses: popomore/github-actions/release@v1
         with:
           manifest-directory: .release/units
           exclude-units: ${{ needs.scope.outputs.exclude-units || '[]' }}
