@@ -24,7 +24,7 @@
 - The release dispatcher admits only the official successful push CI, same repository, allowed branch and exact tested tip. Dispatch the release workflow on that branch so Environment deployment restrictions apply to its actual ref.
 - Use the short-lived `GITHUB_TOKEN`; grant `contents: write` only to semantic-release planning/publication and `actions: write` only to the dispatcher. Do not introduce a broad PAT. Pass PR metadata as JSON, never interpolate titles/bodies in shell scripts.
 - Signing secrets live in branch-restricted `macos-preview`, `macos-stable`, and `macos-testflight` Environments. Scope credentials to the steps that need them, import keys into disposable keychains, and never publish private keys/passwords/tokens or raw JWT output.
-- Pin Actions to full commit SHAs and release tooling to the committed npm lockfile. Release workflows, scripts/configuration and dependency locks require review by the CODEOWNERS. Repository branch protection must require `commit-policy`, `release-tests` and `test`; keep rebase merging disabled.
+- Pin third-party Actions to full 40-character commit SHAs and release tooling to the committed npm lockfile; first-party `popomore/github-actions/*` references may pin the verified floating major tag `@v1` (advanced only after stable release verification by `release-action`). Release workflows, scripts/configuration and dependency locks require review by the CODEOWNERS. Repository branch protection must require `commit-policy`, `release-tests` and `test`; keep rebase merging disabled.
 
 Get approval before moving pushed tags. Create branches or worktrees only when explicitly requested.
 
