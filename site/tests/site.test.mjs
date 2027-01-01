@@ -204,6 +204,10 @@ for (const [locale, file, path, alternate, language] of guides) {
     assert.match(html, /Claude Code/);
     assert.match(html, /MyGo/);
     assert.match(html, /Streamable HTTP/);
+    assert.match(
+      html,
+      locale === "en" ? /ask your agent to search/ : /让智能体在这个音乐源里重新搜索/,
+    );
     assert.equal(tags(html, "details").length, 3);
   });
 }

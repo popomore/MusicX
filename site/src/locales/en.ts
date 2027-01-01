@@ -124,7 +124,7 @@ export const messages = {
       {
         title: "Choose a music source",
         description:
-          "Open MusicX and go to Settings → Music Sources. Add a compatible MyGo plugin and sign in if it requires an account. Try a search in MusicX first.",
+          "Open MusicX and go to Settings → Music Sources. Add a compatible MyGo plugin and sign in if it requires an account.",
       },
       {
         title: "Set up your client",
@@ -140,7 +140,7 @@ export const messages = {
     examples: "Try it in a conversation",
     prompts: [
       "Check MusicX and tell me what’s playing.",
-      "Search MusicX for songs by [artist name]. Show me three results and wait for my choice.",
+      "Use MusicX to search for songs by [artist name]. Show me three results and wait for my choice.",
       "Add the second result to the queue and keep the current song playing.",
     ],
     hint: "Replace [artist name] with a name you know. To hear the selection immediately, ask your agent to play it now.",
@@ -154,7 +154,7 @@ export const messages = {
       {
         question: "Why does the search return nothing?",
         answer:
-          "MusicX starts without a default source. Check Settings → Music Sources and try the same search in the player. If the source asks for a login, connect your account there.",
+          "MusicX starts without a default source. Check that your plugin is installed in Settings → Music Sources and sign in if needed. Then ask your agent to search that source again.",
       },
       {
         question: "Can I use another MCP client?",

@@ -109,8 +109,7 @@ export const messages = {
     steps: [
       {
         title: "添加音乐源",
-        description:
-          "打开 MusicX，在「设置 → 音乐源」添加兼容的 MyGo 插件。按音乐源的要求登录，先在播放器里试搜一首歌。",
+        description: "打开 MusicX，在「设置 → 音乐源」添加兼容的 MyGo 插件。按音乐源的要求登录。",
       },
       {
         title: "配置客户端",
@@ -140,7 +139,7 @@ export const messages = {
       {
         question: "为什么搜不到歌？",
         answer:
-          "MusicX 初次启动时没有默认音乐源。先在「设置 → 音乐源」检查插件，再到播放器里搜同一首歌。如果音乐源要求登录，请先连接账号。",
+          "MusicX 初次启动时没有默认音乐源。先在「设置 → 音乐源」确认已安装插件，按需登录，再让智能体在这个音乐源里重新搜索。",
       },
       {
         question: "可以用其他 MCP 客户端吗？",
