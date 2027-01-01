@@ -159,6 +159,34 @@
   background: var(--accent);
   color: var(--on-accent);
 }
+.mx-mcp-intro {
+  padding-block: clamp(3rem, 7vw, 6rem);
+}
+.mx-mcp-intro h1 {
+  max-width: 16ch;
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  margin-block: 1rem 1.5rem;
+}
+.mx-mcp-intro > p:not(.eyebrow) {
+  color: var(--muted);
+}
+.mx-mcp-intro .actions {
+  margin-block: 1.75rem 0.75rem;
+}
+.mx-mcp-examples ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  align-self: center;
+}
+.mx-mcp-examples li {
+  padding-block: 1rem;
+  border-bottom: 1px solid oklch(0.58 0.04 150);
+  font-size: 1.125rem;
+}
+.mx-mcp-questions {
+  padding-top: 4rem;
+}
 .mx-agent-inner {
   display: grid;
   gap: 48px;

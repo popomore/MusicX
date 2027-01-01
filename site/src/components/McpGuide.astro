@@ -1,0 +1,62 @@
+---
+import { messages } from '../locales/index.ts';
+import { product } from '../product';
+import { productActions } from '../site-kit/actions';
+import ProductSite from '../site-kit/ProductSite.astro';
+import type { Locale } from '../site-kit/types';
+import '../styles/musicx.css';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const { mcp, accessibility } = messages[locale];
+const actions = productActions(product, locale);
+const zh = locale === 'zh';
+const docs = product.release
+  ? `${product.repository}/blob/${product.release.tag}/docs/DEVELOPMENT.md#mcp-tools`
+  : product.guide;
+---
+<ProductSite {product} {locale} guide>
+  <header class="mx-header mx-container">
+    <a class="mx-brand" href={actions.home} aria-label={`MusicX ${accessibility.home}`}>
+      <img src="/icon.png" alt="" width="44" height="44" />MusicX
+    </a>
+    <nav aria-label={accessibility.mainNavigation}>
+      <a href={actions.home}>{accessibility.home}</a>
+      <a href="#setup">{mcp.setup}</a>
+      <a class="mx-language" href={zh ? '/mcp' : '/zh/mcp'} lang={zh ? 'en' : 'zh-CN'} aria-label={accessibility.languageLabel}>{accessibility.languageName}</a>
+    </nav>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="mx-container mx-mcp-intro" aria-labelledby="mcp-title">
+      <p class="eyebrow">MusicX · MCP</p>
+      <h1 id="mcp-title">{mcp.headline}</h1>
+      <p>{mcp.intro}</p>
+      <div class="actions">
+        <a class="button" href={actions.primaryHref}>{actions.primaryLabel}</a>
+        <a class="text-link" href="#setup">{mcp.setup} ↓</a>
+      </div>
+      <p class="requirements">{actions.requirements}</p>
+    </section>
+    <section class="mx-start mx-container" id="setup" aria-labelledby="setup-title">
+      <h2 id="setup-title">{mcp.setup}</h2>
+      <ol>{mcp.steps.map(({ title, description }) => <li><h3>{title}</h3><p>{description}</p></li>)}</ol>
+    </section>
+    <section class="mx-agent-band" aria-labelledby="prompts-title">
+      <div class="mx-container mx-agent-inner mx-mcp-examples">
+        <div><h2 id="prompts-title">{mcp.examples}</h2><p>{mcp.hint}</p></div>
+        <ol>{mcp.prompts.map((prompt) => <li>{prompt}</li>)}</ol>
+      </div>
+    </section>
+    <section class="mx-faq mx-container mx-mcp-questions" aria-labelledby="faq-title">
+      <h2 id="faq-title">{mcp.questions}</h2>
+      <div>{mcp.faq.map(({ question, answer }) => <details><summary>{question}<span class="faq-indicator" aria-hidden="true">+</span></summary><p>{answer}</p></details>)}</div>
+    </section>
+  </main>
+  <footer class="mx-footer mx-container">
+    <nav aria-label={accessibility.footerLinks}>
+      <a href={actions.home}>MusicX {accessibility.home}</a>
+      <a href={docs}>{mcp.tools} ↗</a>
+      <a href="#top">{actions.back} ↑</a>
+    </nav>
+  </footer>
+</ProductSite>

@@ -55,7 +55,7 @@ const sourceExamples = [
 
     <section class="mx-agent-band" id="agent" aria-labelledby="agent-title">
       <div class="mx-container mx-agent-inner">
-        <div><p class="eyebrow">MusicX / {words.agent}</p><h2 id="agent-title">{words.agentTitle.map((line) => <span>{line}</span>)}</h2>{copy.story.paragraphs.map((p) => <p>{p}</p>)}<a class="text-link" href={product.guide}>{a.guide} ↗</a></div>
+        <div><p class="eyebrow">MusicX / {words.agent}</p><h2 id="agent-title">{words.agentTitle.map((line) => <span>{line}</span>)}</h2>{copy.story.paragraphs.map((p) => <p>{p}</p>)}<a class="text-link" href={zh ? '/zh/mcp' : '/mcp'}>{messages.mcp.link} →</a></div>
         <div class="mx-request"><p class="eyebrow">{copy.story.quoteLabel}</p><blockquote><p>“{copy.story.quote}”</p></blockquote><span>MusicX · MCP</span></div>
       </div>
     </section>

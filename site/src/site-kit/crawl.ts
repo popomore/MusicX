@@ -1,18 +1,27 @@
 export function sitemap(site: URL): Response {
-  const paths = ["/", "/zh"];
-  const alternates = [
-    ["en", "/"],
-    ["zh-CN", "/zh"],
-    ["x-default", "/"],
+  const groups = [
+    ["/", "/zh"],
+    ["/mcp", "/zh/mcp"],
   ] as const;
-  const links = alternates
-    .map(
-      ([language, path]) =>
-        `<xhtml:link rel="alternate" hreflang="${language}" href="${new URL(path, site).href}"/>`,
-    )
+  const pages = groups
+    .map(([en, zh]) => {
+      const links = [
+        ["en", en],
+        ["zh-CN", zh],
+        ["x-default", en],
+      ]
+        .map(
+          ([language, path]) =>
+            `<xhtml:link rel="alternate" hreflang="${language}" href="${new URL(path, site).href}"/>`,
+        )
+        .join("");
+      return [en, zh]
+        .map((path) => `<url><loc>${new URL(path, site).href}</loc>${links}</url>`)
+        .join("");
+    })
     .join("");
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${paths.map((path) => `<url><loc>${new URL(path, site).href}</loc>${links}</url>`).join("")}</urlset>`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${pages}</urlset>`,
     {
       headers: { "Content-Type": "application/xml; charset=utf-8" },
     },

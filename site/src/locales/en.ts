@@ -111,6 +111,59 @@ export const messages = {
     downloadTitle: "Download MusicX",
     downloadDescription: "Download the macOS preview or view the source on GitHub.",
   } satisfies ProductCopy,
+  mcp: {
+    link: "Connect Codex or Claude Code",
+    title: "Control MusicX with Codex or Claude Code on Mac | MCP setup",
+    description:
+      "Connect MusicX to Codex or Claude Code on macOS. Add a music source, check the MCP connection and queue a track from your conversation.",
+    headline: "Control MusicX from your agent",
+    intro:
+      "Ask Codex or Claude Code what’s playing, find a track and queue it without interrupting the current song. MusicX connects to your agent through MCP on your Mac.",
+    setup: "Connect on macOS",
+    steps: [
+      {
+        title: "Choose a music source",
+        description:
+          "Open MusicX and go to Settings → Music Sources. Add a compatible MyGo plugin and sign in if it requires an account.",
+      },
+      {
+        title: "Set up your client",
+        description:
+          "In Settings → Agent, choose Automatic setup beside Codex or Claude Code. Restart that client to load the new connection. Keep MusicX running in the menu bar.",
+      },
+      {
+        title: "Check the connection",
+        description:
+          "Ask your agent for the current MusicX player status. A reply that the player is idle also confirms the connection. Then try the requests below.",
+      },
+    ],
+    examples: "Try it in a conversation",
+    prompts: [
+      "Check MusicX and tell me what’s playing.",
+      "Use MusicX to search for songs by [artist name]. Show me three results and wait for my choice.",
+      "Add the second result to the queue and keep the current song playing.",
+    ],
+    hint: "Replace [artist name] with a name you know. To hear the selection immediately, ask your agent to play it now.",
+    questions: "If you get stuck",
+    faq: [
+      {
+        question: "Why can’t my agent find MusicX?",
+        answer:
+          "Check that MusicX is running and restart the client you configured. Closing the player window keeps the helper available. Quitting MusicX stops the session.",
+      },
+      {
+        question: "Why does the search return nothing?",
+        answer:
+          "MusicX starts without a default source. Check that your plugin is installed in Settings → Music Sources and sign in if needed. Then ask your agent to search that source again.",
+      },
+      {
+        question: "Can I use another MCP client?",
+        answer:
+          "Use Copy MCP config in Settings → Agent and paste the configuration into a client that supports Streamable HTTP. Keep the connection token private.",
+      },
+    ],
+    tools: "MCP tool reference",
+  },
   page: {
     player: "Player",
     agent: "Agent",
