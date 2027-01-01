@@ -97,6 +97,59 @@ export const messages = {
     downloadTitle: "下载 MusicX",
     downloadDescription: "下载 macOS 预览版，或在 GitHub 查看源码。",
   } satisfies ProductCopy,
+  mcp: {
+    link: "连接 Codex 或 Claude Code",
+    title: "在 Mac 上用 Codex 或 Claude Code 控制 MusicX｜MCP 配置指南",
+    description:
+      "在 macOS 上给 MusicX 添加音乐源，通过 MCP 连接 Codex 或 Claude Code。用对话查看播放状态、搜索歌曲并加入队列。",
+    headline: "用智能体控制 MusicX",
+    intro:
+      "在 Codex 或 Claude Code 里问一句正在播放什么，再搜一首歌加入队列。MusicX 通过 Mac 本机的 MCP 连接接收这些指令。",
+    setup: "在 Mac 上建立连接",
+    steps: [
+      {
+        title: "添加音乐源",
+        description:
+          "打开 MusicX，在「设置 → 音乐源」添加兼容的 MyGo 插件。按音乐源的要求登录，先在播放器里试搜一首歌。",
+      },
+      {
+        title: "配置客户端",
+        description:
+          "进入「设置 → 智能体」，在 Codex 或 Claude Code 旁选择自动配置。重启刚配置的客户端，让它读取连接信息。保持 MusicX 在菜单栏运行。",
+      },
+      {
+        title: "确认连接成功",
+        description:
+          "让智能体查询 MusicX 当前的播放状态。如果它能读到播放器处于空闲状态，也说明连接成功。接下来可以试试下面的指令。",
+      },
+    ],
+    examples: "试一段对话",
+    prompts: [
+      "查一下 MusicX 现在正在播放什么。",
+      "用 MusicX 搜索「歌手名」的歌曲，列出三条结果，等我选择。",
+      "把第二首加入播放队列，继续播放当前这首。",
+    ],
+    hint: "把「歌手名」换成你想听的歌手名字。想立即切歌时，直接让智能体播放选中的歌曲。",
+    questions: "遇到问题怎么办？",
+    faq: [
+      {
+        question: "为什么智能体找不到 MusicX？",
+        answer:
+          "先确认 MusicX 仍在运行，再重启刚配置的客户端。关掉播放器窗口后，后台服务仍在运行。选择「退出 MusicX」会结束当前会话。",
+      },
+      {
+        question: "为什么搜不到歌？",
+        answer:
+          "MusicX 初次启动时没有默认音乐源。先在「设置 → 音乐源」检查插件，再到播放器里搜同一首歌。如果音乐源要求登录，请先连接账号。",
+      },
+      {
+        question: "可以用其他 MCP 客户端吗？",
+        answer:
+          "在「设置 → 智能体」复制 MCP 配置，粘贴到支持 Streamable HTTP 的客户端。请妥善保管连接令牌。",
+      },
+    ],
+    tools: "MCP 工具参考",
+  },
   page: {
     player: "播放器",
     agent: "智能体",

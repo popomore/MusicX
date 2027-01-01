@@ -20,6 +20,10 @@ const pages = [
   ["en", "index.html", "/", "en"],
   ["zh", "zh/index.html", "/zh", "zh-CN"],
 ];
+const guides = [
+  ["en", "mcp/index.html", "/mcp", "/zh/mcp", "en"],
+  ["zh", "zh/mcp/index.html", "/zh/mcp", "/mcp", "zh-CN"],
+];
 
 for (const [locale, file, path, language] of pages) {
   const html = await read(file);
@@ -108,7 +112,8 @@ for (const [locale, file, path, language] of pages) {
       if (reference.startsWith("#"))
         assert.ok(ids.includes(reference.slice(1)), `Missing anchor: ${reference}`);
       if (!reference.startsWith("/")) continue;
-      const resource = pages.find(([, , url]) => url === reference)?.[1] ?? reference.slice(1);
+      const resource =
+        [...pages, ...guides].find(([, , url]) => url === reference)?.[1] ?? reference.slice(1);
       assert.ok((await stat(resolve("dist", resource))).isFile(), `Missing resource: ${reference}`);
     }
     for (const image of tags(html, "img")) {
@@ -151,15 +156,74 @@ for (const [locale, file, path, language] of pages) {
   });
 }
 
-test("crawl resources include exactly the two localized production pages", async () => {
+for (const [locale, file, path, alternate, language] of guides) {
+  test(`${locale}: the MCP guide is linked and has its own localized metadata`, async () => {
+    const html = await read(file);
+    const home = await read(locale === "en" ? "index.html" : "zh/index.html");
+    const links = tags(html, "link");
+    const anchors = tags(html, "a");
+    const meta = (name) =>
+      tags(html, "meta").find((item) => item.name === name || item.property === name)?.content;
+    assert.ok(html.includes(`<html lang="${language}">`));
+    assert.equal(tags(html, "h1").length, 1);
+    assert.ok(tags(home, "a").some((link) => link.href === path));
+    assert.ok(anchors.some((link) => link.href === alternate));
+    assert.ok(anchors.some((link) => link.href === product.release?.download));
+    assert.ok(anchors.some((link) => link.href === (locale === "en" ? "/" : "/zh")));
+    assert.deepEqual(
+      links.filter((link) => link.rel === "canonical").map((link) => link.href),
+      [origin + path],
+    );
+    assert.deepEqual(
+      links
+        .filter((link) => link.rel === "alternate")
+        .map(({ hreflang, href }) => [hreflang, href]),
+      [
+        ["en", origin + "/mcp"],
+        ["zh-CN", origin + "/zh/mcp"],
+        ["x-default", origin + "/mcp"],
+      ],
+    );
+    assert.equal(meta("og:url"), origin + path);
+    assert.equal(meta("og:title"), meta("twitter:title"));
+    assert.equal(meta("og:description"), meta("description"));
+    assert.notEqual(meta("description"), product.copy[locale].description);
+    assert.ok(!meta("robots")?.includes("noindex"));
+    const graph = JSON.parse(
+      html.match(/<script\b[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1],
+    )["@graph"];
+    const page = graph.find((node) => node["@type"] === "WebPage");
+    assert.equal(page.url, origin + path);
+    assert.equal(page.name, meta("og:title"));
+    assert.equal(page.description, meta("description"));
+    assert.equal(
+      graph.find((node) => node["@type"] === "SoftwareApplication").url,
+      origin + (locale === "en" ? "/" : "/zh"),
+    );
+    assert.match(html, /Codex/);
+    assert.match(html, /Claude Code/);
+    assert.match(html, /MyGo/);
+    assert.match(html, /Streamable HTTP/);
+    assert.equal(tags(html, "details").length, 3);
+  });
+}
+
+test("crawl resources include the localized homepages and MCP guides", async () => {
   const sitemap = await read("sitemap.xml");
-  assert.equal((await read("_redirects")).trim(), "/zh/ /zh 301");
-  assert.ok(!sitemap.includes(origin + "/zh/"));
+  assert.deepEqual((await read("_redirects")).trim().split(/\r?\n/), [
+    "/zh/ /zh 301",
+    "/mcp/ /mcp 301",
+    "/zh/mcp/ /zh/mcp 301",
+  ]);
   assert.deepEqual(
     [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url),
-    [origin + "/", origin + "/zh"],
+    [origin + "/", origin + "/zh", origin + "/mcp", origin + "/zh/mcp"],
   );
-  assert.equal((sitemap.match(/hreflang="zh-CN"/g) ?? []).length, 2);
+  assert.equal((sitemap.match(/hreflang="zh-CN"/g) ?? []).length, 4);
+  assert.equal(
+    (sitemap.match(/hreflang="zh-CN" href="https:\/\/musicx\.chuo\.me\/zh\/mcp"/g) ?? []).length,
+    2,
+  );
   assert.match(await read("robots.txt"), /User-agent: \*\s+Allow: \//);
   assert.ok((await read("robots.txt")).includes(`Sitemap: ${origin}/sitemap.xml`));
   const missing = await read("404.html");
