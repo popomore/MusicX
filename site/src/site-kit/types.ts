@@ -29,7 +29,7 @@ export interface ProductCopy {
   stepsTitle: string;
   steps: Feature[];
   faqTitle: string;
-  faq: { question: string; answer: string }[];
+  faq: { question: string; answer: string; link?: { href: string; label: string } }[];
   downloadTitle: string;
   downloadDescription: string;
 }

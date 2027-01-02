@@ -8,6 +8,8 @@
 
 MusicX is a native macOS menu bar player with support for media keys and macOS Now Playing.
 
+[MusicX for Mac](https://musicx.chuo.me/) · [中文官网](https://musicx.chuo.me/zh)
+
 <p align="center">
   <img src="assets/musicx-player.jpg" width="320" alt="MusicX player showing album artwork, synced lyrics, and playback controls">
 </p>

@@ -124,6 +124,14 @@ for (const [locale, file, path, language] of pages) {
       );
     }
     assert.equal(tags(html, "details").length, product.copy[locale].faq.length);
+    const diagnostics = "https://chuo.me/network";
+    assert.equal(tags(html, "a").filter((a) => a.href === diagnostics).length, 1);
+    const entry = html
+      .match(/<details\b[^>]*>[\s\S]*?<\/details>/g)
+      ?.find((s) => s.includes(diagnostics));
+    assert.ok(entry);
+    assert.match(entry, locale === "en" ? /public hostname/ : /公开域名/);
+    assert.match(entry, locale === "en" ? /playback links/ : /播放链接/);
   });
 
   test(`${locale}: structured app data describes the visible product and its release`, () => {

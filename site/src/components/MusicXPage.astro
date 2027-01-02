@@ -72,7 +72,17 @@ const sourceExamples = [
     <section class="mx-start mx-container" aria-labelledby="start-title">
       <h2 id="start-title">{words.start}</h2><ol>{copy.steps.map((step) => <li><h3>{step.title}</h3><p>{step.description}</p></li>)}</ol>
     </section>
-    <section class="mx-faq mx-container" aria-labelledby="faq-title"><h2 id="faq-title">{words.questions}</h2><div>{copy.faq.map((item) => <details><summary>{item.question}<span class="faq-indicator" aria-hidden="true">+</span></summary><p>{item.answer}</p></details>)}</div></section>
+    <section class="mx-faq mx-container" aria-labelledby="faq-title">
+      <h2 id="faq-title">{words.questions}</h2>
+      <div>
+        {copy.faq.map(({ question, answer, link }) => (
+          <details>
+            <summary>{question}<span class="faq-indicator" aria-hidden="true">+</span></summary>
+            <p>{answer}{link && <><br /><a href={link.href}>{link.label}</a></>}</p>
+          </details>
+        ))}
+      </div>
+    </section>
 
     <section class="mx-get" id="download" aria-labelledby="download-title"><div class="mx-container mx-get-inner">
       <div class="mx-get-title"><img src="/icon.png" alt="" width="72" height="72" loading="lazy" /><div><p class="eyebrow">MusicX</p><h2 id="download-title">{words.ending}</h2></div></div>
