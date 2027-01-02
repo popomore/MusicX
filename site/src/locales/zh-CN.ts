@@ -80,6 +80,12 @@ export const messages = {
           "初次启动不附带默认音乐源，需要自行添加兼容的 MyGo 插件。账号、订阅、地区和播放要求由各音乐服务决定。",
       },
       {
+        question: "连不上音乐源怎么办？",
+        answer:
+          "先确认音乐源插件已安装，并按需登录。如果连服务商的官网也打不开，可以用公开域名检查 DNS 和 TLS。不要粘贴播放链接、账号信息或令牌。",
+        link: { href: "https://chuo.me/network", label: "用 Network 检查域名（英文）" },
+      },
+      {
         question: "哪些智能体可以控制 MusicX？",
         answer:
           "macOS 应用提供 Codex 和 Claude Code 自动配置。其他支持 Streamable HTTP 的 MCP 客户端，可使用「设置 → 智能体」中的连接配置。",

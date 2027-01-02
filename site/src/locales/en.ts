@@ -93,6 +93,12 @@ export const messages = {
           "MusicX starts without a default source. You choose compatible MyGo plugins. Each service decides its account, subscription, regional, and playback requirements.",
       },
       {
+        question: "What if I can’t reach a music source?",
+        answer:
+          "Check the source plugin and your sign-in first. If the service website also fails to open, check its public hostname for DNS or TLS errors. Keep playback links, account details and tokens private.",
+        link: { href: "https://chuo.me/network", label: "Check the hostname with Network" },
+      },
+      {
         question: "Which agents can control MusicX?",
         answer:
           "The macOS app offers automatic setup for Codex and Claude Code. Other clients can connect with MCP over Streamable HTTP using the configuration in Settings → Agent.",
